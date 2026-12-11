@@ -6,6 +6,73 @@ Customers scan a QR code, take a ticket on their phone and follow their position
 
 This project is under active development.
 
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic |
+| Data | PostgreSQL 16, Redis 7 |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router |
+| Testing | pytest, Vitest, React Testing Library, Playwright, Locust |
+| DevOps | Docker Compose, GitHub Actions |
+
+## Quick start with Docker (PowerShell)
+
+```powershell
+git clone https://github.com/V0ID-8/dawri.git
+cd dawri
+Copy-Item .env.example .env
+docker compose up --build -d
+```
+
+| URL | What |
+|---|---|
+| http://localhost:8080 | Web app |
+| http://localhost:8000/docs | API documentation |
+| http://localhost:8000/api/v1/health/ready | Readiness check |
+
+Stop everything with `docker compose down`.
+
+## Local development
+
+Run only the databases in Docker and the apps on your machine:
+
+```powershell
+docker compose up -d postgres redis
+```
+
+Backend, in one terminal:
+
+```powershell
+cd backend
+uv sync
+uv run uvicorn app.main:app --reload
+```
+
+Frontend, in a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173.
+
+Install the Git hooks once:
+
+```powershell
+uv tool install pre-commit
+pre-commit install
+```
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [API reference](docs/API.md)
+- [Decision records](docs/adr)
+- [Changelog](CHANGELOG.md)
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
