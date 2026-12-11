@@ -1,5 +1,10 @@
+import { createBrowserRouter, RouterProvider } from 'react-router';
+import { routes } from './router';
+
+const router = createBrowserRouter(routes);
+
 function App() {
-  return <h1>Dawri</h1>;
+  return <RouterProvider router={router} />;
 }
 
 export default App;
