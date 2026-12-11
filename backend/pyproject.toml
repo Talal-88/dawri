@@ -5,6 +5,7 @@ description = "Dawri virtual queue management system - backend API"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi>=0.167.0",
     "pydantic-settings>=2.16.4",
