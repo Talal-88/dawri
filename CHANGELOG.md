@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+Phase 2: data model and authentication.
+
+### Added
+
+- SQLAlchemy 2 models for branches, services, counters, users, staff sessions, tickets, daily ticket counters and the audit log.
+- Database rules enforced by constraints: one ticket number per service per day, one active ticket per device per branch, one open staff session per counter and per user, valid prefixes and slugs.
+- Alembic migrations (async), applied automatically when the backend container starts.
+- Argon2id password hashing and JWT access tokens.
+- `POST /api/v1/auth/login` and `GET /api/v1/auth/me`, with role-based access dependencies for staff and admin routes.
+- Idempotent demo seed (`python -m scripts.seed`): one branch, three services, three counters, one admin and two staff accounts.
+- PostgreSQL integration tests that run in a rolled-back transaction, a migration round-trip test and a check that the models match the migrations.
+
+### Changed
+
+- JWT secrets must be at least 32 characters.
+- CI fails when the database tests cannot run, and the Docker job seeds the demo data and logs in through nginx.
+
 ## [0.1.0] - 2026-12-11
 
 Phase 1: project setup.
@@ -20,5 +39,6 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/V0ID-8/dawri/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/V0ID-8/dawri/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/V0ID-8/dawri/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/V0ID-8/dawri/releases/tag/v0.1.0
