@@ -34,6 +34,17 @@ docker compose up --build -d
 | http://localhost:8000/docs | API documentation |
 | http://localhost:8000/api/v1/health/ready | Readiness check |
 
+Database migrations run automatically when the backend container starts. Load the demo branch and accounts:
+
+```powershell
+docker compose exec backend python -m scripts.seed
+```
+
+| Account | Role | Password (from `.env`) |
+|---|---|---|
+| admin@dawri.test | Admin | `SEED_ADMIN_PASSWORD` |
+| staff1@dawri.test, staff2@dawri.test | Staff | `SEED_STAFF_PASSWORD` |
+
 Stop everything with `docker compose down`.
 
 ## Local development
@@ -49,6 +60,8 @@ Backend, in one terminal:
 ```powershell
 cd backend
 uv sync
+uv run alembic upgrade head
+uv run python -m scripts.seed
 uv run uvicorn app.main:app --reload
 ```
 
