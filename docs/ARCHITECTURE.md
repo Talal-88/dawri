@@ -73,7 +73,7 @@ erDiagram
 | counter_services | counter_id, service_id (composite primary key) |
 | users | id, email (unique), password_hash, full_name, role (staff, admin), branch_id, is_active |
 | staff_sessions | id, user_id, counter_id, started_at, ended_at |
-| tickets | id, branch_id, service_id, number, code, service_day, status, device_token_hash, priority_at, more_time_used, counter_id, called_by, created_at, called_at, served_at, finished_at, recall_count |
+| tickets | id, branch_id, service_id, number, code, service_day, status, device_token_hash, priority_at, more_time_used, recall_count, counter_id, called_by, transferred_from_id, created_at, called_at, served_at, finished_at |
 | daily_counters | service_id, day, last_number |
 | audit_logs | id, actor_user_id, action, ticket_id, payload (jsonb), created_at |
 
