@@ -1,9 +1,12 @@
 """Database constraints that protect queue rules even if application code has a bug."""
 
+from datetime import date
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.db.models import Counter, StaffSession, TicketStatus
 from tests.factories import make_branch, make_counter, make_service, make_ticket, make_user
@@ -22,8 +25,6 @@ async def test_ticket_number_is_unique_per_service_and_day(db_session: AsyncSess
 
 
 async def test_same_number_is_allowed_on_another_day(db_session: AsyncSession) -> None:
-    from datetime import date
-
     branch = await make_branch(db_session)
     service = await make_service(db_session, branch)
     await make_ticket(db_session, service, 1)
@@ -92,12 +93,11 @@ async def test_counter_services_relationship(db_session: AsyncSession) -> None:
     general = await make_service(db_session, branch, prefix="A")
     accounts = await make_service(db_session, branch, prefix="B")
     counter = await make_counter(db_session, branch, [general, accounts])
-    db_session.expire_all()
-
-    from sqlalchemy.orm import selectinload
+    counter_id = counter.id
+    db_session.expunge_all()
 
     loaded = await db_session.scalar(
-        select(Counter).where(Counter.id == counter.id).options(selectinload(Counter.services))
+        select(Counter).where(Counter.id == counter_id).options(selectinload(Counter.services))
     )
 
     assert loaded is not None
