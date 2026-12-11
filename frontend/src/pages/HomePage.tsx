@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { BackendStatus } from '../components/BackendStatus';
 
 const areas = [
   { to: '/b/demo', title: 'Customer', text: 'Take a ticket and follow your turn.' },
@@ -16,6 +17,9 @@ export function HomePage() {
           Dawri gives every customer a live ticket on their phone with their position and estimated
           waiting time.
         </p>
+        <div className="mt-3">
+          <BackendStatus />
+        </div>
       </section>
       <nav aria-label="Areas" className="grid gap-4 sm:grid-cols-2">
         {areas.map((area) => (
