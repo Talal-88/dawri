@@ -31,7 +31,7 @@ class Settings(BaseSettings):
 
     redis_url: str = "redis://localhost:6379/0"
 
-    jwt_secret: str = Field(default="dev-only-secret-change-me", min_length=16)
+    jwt_secret: str = Field(default="dev-only-secret-change-me-0123456789abcdef", min_length=32)
     jwt_expire_minutes: int = 480
 
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]

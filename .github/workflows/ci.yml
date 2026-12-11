@@ -41,7 +41,7 @@ jobs:
       APP_ENV: test
       POSTGRES_HOST: localhost
       REDIS_URL: redis://localhost:6379/0
-      JWT_SECRET: ci-only-secret-value-1234567890
+      JWT_SECRET: ci-only-secret-value-0123456789abcdef-xyz
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
