@@ -42,6 +42,7 @@ jobs:
       POSTGRES_HOST: localhost
       REDIS_URL: redis://localhost:6379/0
       JWT_SECRET: ci-only-secret-value-0123456789abcdef-xyz
+      REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -95,6 +96,16 @@ jobs:
         run: docker compose up --build -d --wait
       - name: Readiness check
         run: curl --fail --silent --show-error http://localhost:8000/api/v1/health/ready
+      - name: Seed demo data twice (must be idempotent)
+        run: |
+          docker compose exec -T backend python -m scripts.seed
+          docker compose exec -T backend python -m scripts.seed
+      - name: Log in with the demo admin through nginx
+        run: |
+          curl --fail --silent --show-error \
+            -H "Content-Type: application/json" \
+            -d '{"email": "admin@dawri.test", "password": "DawriAdmin-2026"}' \
+            http://localhost:8080/api/v1/auth/login | grep -q access_token
       - name: Web app responds
         run: curl --fail --silent --show-error --output /dev/null http://localhost:8080/
       - name: Logs on failure
