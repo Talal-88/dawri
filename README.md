@@ -1,5 +1,8 @@
 # Dawri
 
+[![CI](https://github.com/V0ID-8/dawri/actions/workflows/ci.yml/badge.svg)](https://github.com/V0ID-8/dawri/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Dawri (Arabic for "my turn") is a web-based virtual queue management system for banks, clinics, telecom shops and government service centres.
 
 Customers scan a QR code, take a ticket on their phone and follow their position and estimated wait in real time, so they can wait anywhere nearby. Staff call the next customer from a dashboard, a display board shows the called tickets, and admins manage branches and see analytics.
