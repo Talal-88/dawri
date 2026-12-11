@@ -1,0 +1,57 @@
+"""Application settings loaded from environment variables."""
+
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import Field, computed_field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from app import __version__
+
+
+class Settings(BaseSettings):
+    """All configuration comes from the environment or a local .env file."""
+
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Dawri"
+    app_version: str = __version__
+    app_env: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+
+    postgres_user: str = "dawri"
+    postgres_password: str = "dawri"  # noqa: S105 - development default only
+    postgres_db: str = "dawri"
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+
+    redis_url: str = "redis://localhost:6379/0"
+
+    jwt_secret: str = Field(default="dev-only-secret-change-me", min_length=16)
+    jwt_expire_minutes: int = 480
+
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def database_url(self) -> str:
+        return (
+            f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
