@@ -1,0 +1,10 @@
+# Changes to the normal stack for load testing, used together with the main file:
+#   docker compose -f docker-compose.yml -f load-tests/docker-compose.loadtest.yml up --build -d
+#
+# All virtual users come from one machine, so they share one IP address. The join rate limit
+# (10 joins per minute per IP) would stop them after ten tickets, so it is raised here.
+# Everything else (workers, pools, nginx) is the normal Docker Compose setup.
+services:
+  backend:
+    environment:
+      JOIN_RATE_LIMIT: "1000000"

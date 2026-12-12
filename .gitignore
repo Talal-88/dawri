@@ -17,6 +17,10 @@ venv/
 coverage.xml
 htmlcov/
 
+# Evaluation output (the numbers go into docs/EVALUATION.md)
+results/
+lighthouse-results/
+
 # Node
 node_modules/
 dist/

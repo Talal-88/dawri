@@ -108,10 +108,22 @@ uv tool install pre-commit
 pre-commit install
 ```
 
+## Evaluation tools
+
+| Tool | What it measures | Run |
+|---|---|---|
+| [simulator](simulator) | How close the estimated wait is to the real wait, naive vs smart model | `cd simulator; uv sync; uv run python -m dawri_sim` |
+| [load-tests](load-tests) | Requests per second and latency with Locust, and the time from "call next" to the update on customers' pages | Needs the Docker stack, see its README |
+| `frontend/scripts/lighthouse-ticket.mjs` | Lighthouse scores of the customer ticket page on a simulated phone | `node scripts/lighthouse-ticket.mjs --base http://localhost:8080` |
+| `backend/tests/test_concurrency.py` | 20 staff calling "next" at once over 1,000 tickets: no duplicates, none skipped | Part of `uv run pytest` (needs PostgreSQL) |
+
+The [Evaluation workflow](.github/workflows/evaluation.yml) runs all of them on a GitHub-hosted runner (Actions tab, or `gh workflow run evaluation.yml`) and uploads the results. The measured numbers are in [docs/EVALUATION.md](docs/EVALUATION.md).
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [API reference](docs/API.md)
+- [Evaluation results](docs/EVALUATION.md)
 - [Decision records](docs/adr)
 - [Changelog](CHANGELOG.md)
 
