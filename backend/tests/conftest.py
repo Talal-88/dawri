@@ -25,8 +25,10 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.redis import get_redis
 from app.db.session import engine, get_session
 from app.main import app
+from tests.fakes import FakeRedis
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -98,12 +100,14 @@ async def client() -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 async def api_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
-    """HTTP client whose requests use the test transaction."""
+    """HTTP client whose requests use the test transaction and an in-memory Redis."""
 
     async def override_session() -> AsyncIterator[AsyncSession]:
         yield db_session
 
+    fake_redis = FakeRedis()
     app.dependency_overrides[get_session] = override_session
+    app.dependency_overrides[get_redis] = lambda: fake_redis
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as http_client:
         yield http_client
