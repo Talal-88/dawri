@@ -102,3 +102,15 @@ class StaffQueue(BaseModel):
 
 class TransferRequest(BaseModel):
     service_id: int = Field(gt=0)
+
+
+class DisplayEntry(BaseModel):
+    code: str
+    counter_name: str | None
+    status: TicketStatus
+    called_at: datetime | None
+
+
+class DisplaySnapshot(BaseModel):
+    branch_name: str
+    called: list[DisplayEntry]

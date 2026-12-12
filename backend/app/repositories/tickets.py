@@ -1,6 +1,6 @@
 """Ticket queries, including the row locking used by "call next"."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select, tuple_, update
@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
     ACTIVE_TICKET_STATUSES,
+    Branch,
     Counter,
     DailyCounter,
+    Service,
     StaffSession,
     Ticket,
     TicketStatus,
@@ -77,21 +79,6 @@ async def find_active_by_device(
     )
 
 
-async def count_ahead(session: AsyncSession, ticket: Ticket) -> int:
-    """Number of waiting tickets of the same service in front of this one."""
-    count = await session.scalar(
-        select(func.count())
-        .select_from(Ticket)
-        .where(
-            Ticket.service_id == ticket.service_id,
-            Ticket.service_day == ticket.service_day,
-            Ticket.status == TicketStatus.WAITING,
-            tuple_(Ticket.priority_at, Ticket.id) < tuple_(ticket.priority_at, ticket.id),
-        )
-    )
-    return count or 0
-
-
 async def count_waiting(session: AsyncSession, service_id: int, day: date) -> int:
     count = await session.scalar(
         select(func.count())
@@ -150,23 +137,6 @@ async def current_for_counter(session: AsyncSession, counter_id: int) -> Ticket 
     )
 
 
-async def last_called_code(session: AsyncSession, service_id: int, day: date) -> str | None:
-    return await session.scalar(
-        select(Ticket.code)
-        .where(
-            Ticket.service_id == service_id,
-            Ticket.service_day == day,
-            Ticket.called_at.is_not(None),
-        )
-        .order_by(Ticket.called_at.desc())
-        .limit(1)
-    )
-
-
-async def transferred_child_id(session: AsyncSession, ticket_id: int) -> int | None:
-    return await session.scalar(select(Ticket.id).where(Ticket.transferred_from_id == ticket_id))
-
-
 async def count_open_counters(session: AsyncSession, service_id: int) -> int:
     """Counters that handle the service and have a staff member working at them."""
     count = await session.scalar(
@@ -198,3 +168,115 @@ async def expire_no_shows(
         .execution_options(synchronize_session=False)
     )
     return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+
+# ---- Batched lookups used to build many customer views at once ----
+
+
+async def services_by_id(session: AsyncSession, ids: Collection[int]) -> dict[int, Service]:
+    rows = await session.scalars(select(Service).where(Service.id.in_(ids)))
+    return {service.id: service for service in rows}
+
+
+async def branch_slugs(session: AsyncSession, ids: Collection[int]) -> dict[int, str]:
+    rows = await session.execute(select(Branch.id, Branch.slug).where(Branch.id.in_(ids)))
+    return {row.id: row.slug for row in rows}
+
+
+async def waiting_positions(session: AsyncSession, ticket_ids: Collection[int]) -> dict[int, int]:
+    """Queue position (1 = next) of each waiting ticket, from one window-function query."""
+    if not ticket_ids:
+        return {}
+    wanted = select(Ticket.service_id, Ticket.service_day).where(Ticket.id.in_(ticket_ids))
+    ranked = (
+        select(
+            Ticket.id,
+            func.row_number()
+            .over(
+                partition_by=(Ticket.service_id, Ticket.service_day),
+                order_by=(Ticket.priority_at, Ticket.id),
+            )
+            .label("position"),
+        )
+        .where(
+            Ticket.status == TicketStatus.WAITING,
+            tuple_(Ticket.service_id, Ticket.service_day).in_(wanted),
+        )
+        .subquery()
+    )
+    rows = await session.execute(
+        select(ranked.c.id, ranked.c.position).where(ranked.c.id.in_(ticket_ids))
+    )
+    return {row.id: int(row.position) for row in rows}
+
+
+async def open_counters_by_service(
+    session: AsyncSession, service_ids: Collection[int]
+) -> dict[int, int]:
+    rows = await session.execute(
+        select(
+            counter_services.c.service_id,
+            func.count(func.distinct(StaffSession.counter_id)).label("counters"),
+        )
+        .select_from(StaffSession)
+        .join(Counter, Counter.id == StaffSession.counter_id)
+        .join(counter_services, counter_services.c.counter_id == Counter.id)
+        .where(
+            StaffSession.ended_at.is_(None),
+            Counter.is_active.is_(True),
+            counter_services.c.service_id.in_(service_ids),
+        )
+        .group_by(counter_services.c.service_id)
+    )
+    return {row.service_id: int(row.counters) for row in rows}
+
+
+async def now_serving(
+    session: AsyncSession, service_ids: Collection[int], days: Collection[date]
+) -> dict[tuple[int, date], str]:
+    """Code of the last ticket called per service and day."""
+    rows = await session.execute(
+        select(Ticket.service_id, Ticket.service_day, Ticket.code)
+        .distinct(Ticket.service_id, Ticket.service_day)
+        .where(
+            Ticket.service_id.in_(service_ids),
+            Ticket.service_day.in_(days),
+            Ticket.called_at.is_not(None),
+        )
+        .order_by(Ticket.service_id, Ticket.service_day, Ticket.called_at.desc())
+    )
+    return {(row.service_id, row.service_day): row.code for row in rows}
+
+
+async def counter_names(session: AsyncSession, ids: Collection[int]) -> dict[int, str]:
+    if not ids:
+        return {}
+    rows = await session.execute(select(Counter.id, Counter.name).where(Counter.id.in_(ids)))
+    return {row.id: row.name for row in rows}
+
+
+async def transfer_successors(session: AsyncSession, ids: Collection[int]) -> dict[int, int]:
+    if not ids:
+        return {}
+    rows = await session.execute(
+        select(Ticket.id, Ticket.transferred_from_id).where(Ticket.transferred_from_id.in_(ids))
+    )
+    return {row.transferred_from_id: row.id for row in rows}
+
+
+async def recent_called(
+    session: AsyncSession, branch_id: int, day: date, limit: int = 8
+) -> list[tuple[Ticket, str | None]]:
+    """Tickets currently called or being served, newest first, with their counter name."""
+    rows = await session.execute(
+        select(Ticket, Counter.name)
+        .outerjoin(Counter, Counter.id == Ticket.counter_id)
+        .where(
+            Ticket.branch_id == branch_id,
+            Ticket.service_day == day,
+            Ticket.status.in_([TicketStatus.CALLED, TicketStatus.SERVING]),
+        )
+        .order_by(Ticket.called_at.desc())
+        .limit(limit)
+    )
+    return [(row[0], row[1]) for row in rows]
