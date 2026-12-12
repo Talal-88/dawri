@@ -121,9 +121,31 @@ LIMIT 1;
 
 ## 5. Real time
 
-Each backend worker keeps its own WebSocket connections. When the state of a queue changes, the service layer publishes an event to the Redis channel `branch:{id}`. Every worker subscribes to the channels of its connected clients and forwards the event. This is how two workers behind a load balancer stay in sync. See [ADR 0002](adr/0002-redis-pubsub-for-websocket-fanout.md).
+Each backend worker keeps its own WebSocket connections in memory (`app/realtime/manager.py`). Two workers behind a load balancer each hold only some of the sockets, so events go through Redis (see [ADR 0002](adr/0002-redis-pubsub-for-websocket-fanout.md)):
 
-Clients reconnect with exponential backoff and fetch a fresh REST snapshot after each reconnect, so they never show stale data.
+```mermaid
+sequenceDiagram
+  participant Staff
+  participant W1 as Worker 1
+  participant PG as PostgreSQL
+  participant R as Redis
+  participant W2 as Worker 2
+  participant Phone as Customer phone
+  Staff->>W1: POST /staff/call-next
+  W1->>PG: lock next ticket, update, COMMIT
+  W1->>R: PUBLISH branch:1 {reason, service_ids, called}
+  R-->>W1: event
+  R-->>W2: event
+  W2->>PG: batched ticket views for its connected customers
+  W2-->>Phone: ticket.updated / ticket.near / ticket.called
+```
+
+- **Publish after commit.** An event is published only once the change is committed, so a client that reloads after an event always sees the new state. Publishing never raises: if Redis is down the request still succeeds and clients catch up on their next resync.
+- **Small events.** The event says which branch and services changed, not who should get what. Each worker works out what its own sockets need.
+- **Batched views.** For one event a worker builds the views of all its connected customers with a fixed number of queries (positions come from one `row_number()` window query), not several queries per customer.
+- **One subscriber per worker.** It uses `PSUBSCRIBE branch:*`, started in the FastAPI lifespan, and reconnects with backoff if Redis drops.
+- **Heartbeat.** The server pings every 25 seconds and closes sockets that stay silent for 60 seconds, which clears dead mobile connections.
+- **Client.** `frontend/src/realtime/socket.ts` reconnects with exponential backoff and jitter (1 s up to 30 s), answers pings and sends `resync` after every reconnect, because events sent while it was offline are lost.
 
 ## 6. Customers without accounts
 

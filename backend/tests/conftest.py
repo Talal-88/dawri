@@ -11,7 +11,7 @@ CI), in which case they fail.
 
 import asyncio
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 os.environ.setdefault("POSTGRES_DB", "dawri_test")
@@ -28,6 +28,8 @@ from app.core.config import get_settings
 from app.core.redis import get_redis
 from app.db.session import engine, get_session
 from app.main import app
+from app.realtime import broker
+from app.realtime.broker import RecordingBroker
 from tests.fakes import FakeRedis
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -88,6 +90,15 @@ async def db_session(migrated_db: None) -> AsyncIterator[AsyncSession]:
         finally:
             await session.close()
             await transaction.rollback()
+
+
+@pytest.fixture(autouse=True)
+def recorded_events() -> Iterator[RecordingBroker]:
+    """Every test publishes into a list instead of Redis. Tests can read the events."""
+    recording = RecordingBroker()
+    previous = broker.set_broker(recording)
+    yield recording
+    broker.set_broker(previous)
 
 
 @pytest.fixture

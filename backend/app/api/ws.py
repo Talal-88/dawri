@@ -1,10 +1,15 @@
 """WebSocket endpoints. Each socket gets a snapshot on connect, then live events.
 
-Close codes: 4401 bad credentials, 4403 not allowed, 4404 unknown resource.
-Messages from the client: {"type": "pong"} and {"type": "resync"}.
+Close codes: 4401 bad credentials, 4403 not allowed, 4404 unknown resource, 4408 the client
+stopped answering the heartbeat.
+The server sends {"type": "ping"} every HEARTBEAT_SECONDS. Messages from the client:
+{"type": "pong"} and {"type": "resync"} (send a full snapshot again).
 """
 
+import asyncio
+import contextlib
 import json
+import time
 from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
@@ -22,12 +27,17 @@ router = APIRouter(prefix="/ws", tags=["websockets"])
 CLOSE_UNAUTHORIZED = 4401
 CLOSE_FORBIDDEN = 4403
 CLOSE_NOT_FOUND = 4404
+CLOSE_TIMEOUT = 4408
+
+HEARTBEAT_SECONDS = 25.0
+IDLE_TIMEOUT_SECONDS = 60.0
 
 
 async def receive_loop(connection: Connection, on_resync: Callable[[], Awaitable[None]]) -> None:
-    """Read client messages until the socket closes."""
+    """Read client messages until the socket closes. Any message counts as a sign of life."""
     while True:
         text = await connection.websocket.receive_text()
+        connection.last_seen = time.monotonic()
         try:
             message = json.loads(text)
         except json.JSONDecodeError:
@@ -41,13 +51,30 @@ async def serve_connection(
 ) -> None:
     """Register the socket, send the first snapshot and keep it open until the client leaves."""
     manager.add(connection)
+    heartbeat_task = asyncio.create_task(heartbeat(connection))
     try:
         await on_connect()
         await receive_loop(connection, on_connect)
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
+        # RuntimeError: the socket was already closed by the heartbeat.
         pass
     finally:
+        heartbeat_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await heartbeat_task
         manager.remove(connection)
+
+
+async def heartbeat(connection: Connection) -> None:
+    """Ping the client regularly and close sockets that stopped answering (dead mobile links)."""
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
+        if time.monotonic() - connection.last_seen > IDLE_TIMEOUT_SECONDS:
+            manager.remove(connection)
+            with contextlib.suppress(Exception):
+                await connection.websocket.close(code=CLOSE_TIMEOUT)
+            return
+        await connection.send("ping", None)
 
 
 async def _release(session: AsyncSession) -> None:
