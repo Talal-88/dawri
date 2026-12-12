@@ -44,7 +44,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           mkdir -p ../../docs-images
           cp join.png ticket.png ticket-ar.png staff.png display.png analytics.png ../../docs-images/
-          filters="[0:v]scale=-2:540,fps=8[s];[1:v]scale=-2:540,fps=8[p];[s][p]hstack=inputs=2,split[a][b];[a]palettegen=max_colors=96[pal];[b][pal]paletteuse=dither=bayer:bayer_scale=4"
+          filters="[0:v]scale=-2:400,fps=6[s];[1:v]scale=-2:400,fps=6[p];[s][p]hstack=inputs=2,split[a][b];[a]palettegen=max_colors=64[pal];[b][pal]paletteuse=dither=bayer:bayer_scale=4"
           ffmpeg -y -loglevel error -i demo-staff.webm -i demo-phone.webm -filter_complex "$filters" ../../docs-images/demo.gif
           ls -l ../../docs-images
       - uses: actions/upload-artifact@v4
