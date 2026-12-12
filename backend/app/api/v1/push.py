@@ -11,8 +11,7 @@ from app.services import push
 router = APIRouter(tags=["push"])
 
 ERRORS: ResponsesDoc = {
-    401: {"model": ErrorResponse, "description": "Missing ticket token"},
-    403: {"model": ErrorResponse, "description": "Not this device's ticket"},
+    401: {"model": ErrorResponse, "description": "Missing token or not this device's ticket"},
     404: {"model": ErrorResponse, "description": "Ticket not found"},
     409: {
         "model": ErrorResponse,

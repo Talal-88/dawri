@@ -163,7 +163,7 @@ async def test_subscribe_and_unsubscribe(
     assert first.status_code == 204
     assert again.status_code == 204
     assert metadata.json()["error"]["code"] == "push_endpoint_not_allowed"
-    assert stranger.status_code == 403
+    assert stranger.json()["error"]["code"] == "invalid_ticket_token"
     rows = list(await db_session.scalars(select(PushSubscription)))
     assert [(r.ticket_id, r.lang) for r in rows] == [(ticket_id, "ar")]
 
