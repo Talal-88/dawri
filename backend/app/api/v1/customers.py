@@ -3,8 +3,16 @@
 from fastapi import APIRouter, Depends, status
 
 from app.api.deps import SessionDep, TicketToken, limit_joins
+from app.realtime.manager import manager
 from app.schemas.errors import ErrorResponse, ResponsesDoc
-from app.schemas.queue import BranchPublic, JoinRequest, JoinResponse, ServicePublic, TicketPublic
+from app.schemas.queue import (
+    BranchPublic,
+    DisplaySnapshot,
+    JoinRequest,
+    JoinResponse,
+    ServicePublic,
+    TicketPublic,
+)
 from app.services import queue, ticket_actions
 
 router = APIRouter(tags=["customers"])
@@ -25,6 +33,17 @@ async def get_branch(slug: str, session: SessionDep) -> BranchPublic:
 @router.get("/branches/{slug}/services", response_model=list[ServicePublic], responses=NOT_FOUND)
 async def list_services(slug: str, session: SessionDep) -> list[ServicePublic]:
     return await queue.list_services(session, slug)
+
+
+@router.get(
+    "/branches/{slug}/display",
+    response_model=DisplaySnapshot,
+    summary="Tickets being called now (for the hall display)",
+    responses=NOT_FOUND,
+)
+async def display(slug: str, session: SessionDep) -> DisplaySnapshot:
+    branch = await queue.get_branch(session, slug)
+    return await manager.display_snapshot(branch.id)
 
 
 @router.post(
