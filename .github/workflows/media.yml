@@ -1,0 +1,61 @@
+name: Media
+
+# Takes the README screenshots and the demo GIF from the real stack with the seeded demo data
+# (frontend/e2e/media.spec.ts). Download the docs-images artifact and copy it to docs/images.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/media.yml
+      - frontend/e2e/media.spec.ts
+
+permissions:
+  contents: read
+
+jobs:
+  media:
+    name: Screenshots and demo GIF
+    runs-on: ubuntu-latest
+    env:
+      # The capture joins about ten tickets within a minute from one IP address.
+      COMPOSE_FILE: docker-compose.yml:load-tests/docker-compose.loadtest.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start the stack
+        run: |
+          docker compose up --build -d --wait
+          docker compose exec -T backend python -m scripts.seed
+      - name: Capture
+        working-directory: frontend
+        env:
+          MEDIA: "1"
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test e2e/media.spec.ts
+      - name: Build the demo GIF (staff screen and phone side by side)
+        working-directory: frontend/e2e-media
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p ../../docs-images
+          cp join.png ticket.png ticket-ar.png staff.png display.png analytics.png ../../docs-images/
+          filters="[0:v]scale=-2:400,fps=6[s];[1:v]scale=-2:400,fps=6[p];[s][p]hstack=inputs=2,split[a][b];[a]palettegen=max_colors=64[pal];[b][pal]paletteuse=dither=bayer:bayer_scale=4"
+          ffmpeg -y -loglevel error -i demo-staff.webm -i demo-phone.webm -filter_complex "$filters" ../../docs-images/demo.gif
+          ls -l ../../docs-images
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-images
+          path: docs-images/
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
