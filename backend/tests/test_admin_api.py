@@ -257,7 +257,7 @@ async def test_users_crud(api_client: AsyncClient, db_session: AsyncSession, adm
     user = await db_session.get(User, body["id"])
     assert user is not None
     await db_session.refresh(user)
-    assert verify_password("a-new-password-2", user.password_hash)
+    assert verify_password(user.password_hash, "a-new-password-2")
 
     login = await api_client.post(
         "/api/v1/auth/login",
