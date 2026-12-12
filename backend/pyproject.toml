@@ -59,6 +59,8 @@ markers = [
   "integration: needs PostgreSQL and Redis",
   "concurrency: concurrency stress tests",
 ]
+# Fail on SQLAlchemy deprecations so they are fixed before an upgrade removes the old API.
+filterwarnings = ["error::sqlalchemy.exc.SADeprecationWarning"]
 
 [tool.coverage.run]
 source = ["app"]
