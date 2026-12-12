@@ -38,7 +38,7 @@ test('screenshots', async ({ browser, request }) => {
 
   const staff = await browser.newPage({ viewport: DESKTOP });
   await openCounter(staff);
-  const callNext = staff.getByRole('button', { name: /Call next/ });
+  const callNext = staff.getByRole('button', { name: /call next/i });
   await callNext.click();
   await staff.getByRole('button', { name: 'Start serving' }).click();
   await callNext.click();
@@ -104,7 +104,7 @@ test('demo video', async ({ browser, request }) => {
   await pause(customer, 2000);
 
   // Staff work through the line; the phone updates its position live.
-  const callNext = staff.getByRole('button', { name: /Call next/ });
+  const callNext = staff.getByRole('button', { name: /call next/i });
   for (let n = 0; n < 2; n += 1) {
     await callNext.click();
     await pause(staff, 1200);
