@@ -4,6 +4,7 @@ Every public function here runs its whole change in one transaction and commits 
 a route handler only has to call one function.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
@@ -145,46 +146,66 @@ async def join(
 
 
 async def ticket_view(session: AsyncSession, ticket: Ticket) -> TicketPublic:
-    """Build the customer's view of a ticket: position, estimated wait and now serving."""
-    service = await branches_repo.get_service(session, ticket.service_id)
-    branch = await session.get(Branch, ticket.branch_id)
-    assert service is not None  # noqa: S101 - enforced by foreign keys
-    assert branch is not None  # noqa: S101 - enforced by foreign keys
+    """The customer's view of one ticket: position, estimated wait and now serving."""
+    return (await ticket_views(session, [ticket]))[ticket.id]
 
-    position = people_ahead = eta = None
-    if ticket.status == TicketStatus.WAITING:
-        people_ahead = await tickets_repo.count_ahead(session, ticket)
-        position = people_ahead + 1
-        counters = await tickets_repo.count_open_counters(session, service.id)
-        eta = estimate_wait_minutes(people_ahead, service.default_service_min, counters)
 
-    counter_name = None
-    if ticket.counter_id is not None:
-        counter = await branches_repo.get_counter_with_services(session, ticket.counter_id)
-        counter_name = counter.name if counter else None
+async def ticket_views(session: AsyncSession, tickets: Sequence[Ticket]) -> dict[int, TicketPublic]:
+    """Build the customer view of many tickets with a fixed number of queries.
 
-    next_ticket_id = None
-    if ticket.status == TicketStatus.TRANSFERRED:
-        next_ticket_id = await tickets_repo.transferred_child_id(session, ticket.id)
+    Used to push updates to every connected customer after a queue change, so the cost does
+    not grow with one query per customer.
+    """
+    if not tickets:
+        return {}
+    service_ids = {t.service_id for t in tickets}
+    days = {t.service_day for t in tickets}
 
-    return TicketPublic(
-        id=ticket.id,
-        code=ticket.code,
-        status=ticket.status,
-        branch_slug=branch.slug,
-        service_id=service.id,
-        service_name_en=service.name_en,
-        service_name_ar=service.name_ar,
-        position=position,
-        people_ahead=people_ahead,
-        estimated_wait_min=eta,
-        now_serving=await tickets_repo.last_called_code(session, service.id, ticket.service_day),
-        counter_name=counter_name,
-        more_time_used=ticket.more_time_used,
-        next_ticket_id=next_ticket_id,
-        created_at=ticket.created_at,
-        called_at=ticket.called_at,
+    services = await tickets_repo.services_by_id(session, service_ids)
+    branch_slugs = await tickets_repo.branch_slugs(session, {t.branch_id for t in tickets})
+    positions = await tickets_repo.waiting_positions(
+        session, [t.id for t in tickets if t.status == TicketStatus.WAITING]
     )
+    open_counters = await tickets_repo.open_counters_by_service(session, service_ids)
+    now_serving = await tickets_repo.now_serving(session, service_ids, days)
+    counter_names = await tickets_repo.counter_names(
+        session, {t.counter_id for t in tickets if t.counter_id is not None}
+    )
+    successors = await tickets_repo.transfer_successors(
+        session, [t.id for t in tickets if t.status == TicketStatus.TRANSFERRED]
+    )
+
+    views = {}
+    for ticket in tickets:
+        service = services[ticket.service_id]
+        position = positions.get(ticket.id)
+        people_ahead = position - 1 if position is not None else None
+        eta = (
+            estimate_wait_minutes(
+                people_ahead, service.default_service_min, open_counters.get(service.id, 0)
+            )
+            if people_ahead is not None
+            else None
+        )
+        views[ticket.id] = TicketPublic(
+            id=ticket.id,
+            code=ticket.code,
+            status=ticket.status,
+            branch_slug=branch_slugs[ticket.branch_id],
+            service_id=service.id,
+            service_name_en=service.name_en,
+            service_name_ar=service.name_ar,
+            position=position,
+            people_ahead=people_ahead,
+            estimated_wait_min=eta,
+            now_serving=now_serving.get((service.id, ticket.service_day)),
+            counter_name=counter_names.get(ticket.counter_id) if ticket.counter_id else None,
+            more_time_used=ticket.more_time_used,
+            next_ticket_id=successors.get(ticket.id),
+            created_at=ticket.created_at,
+            called_at=ticket.called_at,
+        )
+    return views
 
 
 async def call_next(
