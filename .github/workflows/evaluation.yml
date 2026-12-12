@@ -1,0 +1,231 @@
+name: Evaluation
+
+# Measures the numbers in docs/EVALUATION.md on a GitHub-hosted runner. Each job writes its
+# results to the run summary and uploads them as an artifact. Start it from the Actions tab or
+# with:  gh workflow run evaluation.yml
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/evaluation.yml
+      - simulator/**
+      - load-tests/**
+      - frontend/scripts/lighthouse-ticket.mjs
+
+concurrency:
+  group: evaluation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  correctness:
+    name: Concurrency, coverage and ETA accuracy
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dawri
+          POSTGRES_PASSWORD: dawri
+          POSTGRES_DB: dawri
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dawri"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      APP_ENV: test
+      POSTGRES_HOST: localhost
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET: ci-only-secret-value-0123456789abcdef-xyz
+      REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Runner hardware
+        run: |
+          mkdir -p results
+          { lscpu | grep -E '^(Model name|CPU\(s\))'; free -h | head -2; uname -sr; } \
+            | tee results/hardware.txt
+
+      - name: Concurrency proof, 10 runs of 20 staff over 1,000 tickets
+        working-directory: backend
+        run: |
+          uv sync --frozen
+          for run in $(seq 1 10); do
+            uv run pytest tests/test_concurrency.py -m concurrency -s -q -p no:cacheprovider \
+              -k twenty_staff | grep "staff called" | tee -a ../results/concurrency.txt
+          done
+          test "$(grep -c 'duplicates=0 skipped=0' ../results/concurrency.txt)" -eq 10
+
+      - name: Backend coverage
+        working-directory: backend
+        run: uv run pytest -q --cov --cov-report=term --cov-report=json:../results/backend-coverage.json
+
+      - name: Frontend coverage
+        working-directory: frontend
+        run: |
+          npm ci
+          npx vitest run --coverage --coverage.reporter=text --coverage.reporter=json-summary
+          cp coverage/coverage-summary.json ../results/frontend-coverage.json
+
+      - name: ETA accuracy (simulator)
+        working-directory: simulator
+        run: |
+          uv sync --frozen
+          uv run python -m dawri_sim --json ../results/simulator.json | tee ../results/simulator.md
+
+      - name: Summary
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          back = json.load(open("results/backend-coverage.json"))["totals"]
+          front = json.load(open("results/frontend-coverage.json"))["total"]
+          print("### Concurrency (20 staff, 1,000 tickets, 10 runs)\n")
+          print("```\n" + open("results/concurrency.txt").read() + "```\n")
+          print("### Coverage\n")
+          print("| Part | Lines | Branches |\n|---|---|---|")
+          lines = 100 * back["covered_lines"] / back["num_statements"]
+          branches = 100 * back["covered_branches"] / back["num_branches"]
+          print(f"| Backend | {lines:.1f}% | {branches:.1f}% |")
+          print(f"| Frontend | {front['lines']['pct']}% | {front['branches']['pct']}% |\n")
+          print("### ETA accuracy\n")
+          print(open("results/simulator.md").read())
+          print("\n### Hardware\n\n```\n" + open("results/hardware.txt").read() + "```")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation-correctness
+          path: results/
+
+  load:
+    name: Load test and real-time latency
+    runs-on: ubuntu-latest
+    env:
+      # The normal stack plus a higher join rate limit (all virtual users share one IP).
+      COMPOSE_FILE: docker-compose.yml:load-tests/docker-compose.loadtest.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: load-tests/uv.lock
+      - name: Runner hardware
+        run: |
+          mkdir -p results
+          { lscpu | grep -E '^(Model name|CPU\(s\))'; free -h | head -2; uname -sr; \
+            docker --version; } | tee results/hardware.txt
+      - name: Install the load tools
+        working-directory: load-tests
+        run: uv sync --frozen
+      - name: Build the stack
+        run: docker compose build
+
+      - name: Locust at 100, 500 and 1,000 users (2 minutes each, fresh database)
+        run: |
+          for users in 100 500 1000; do
+            docker compose down -v
+            docker compose up -d --wait
+            docker compose exec -T backend python -m scripts.seed
+            uv run --directory load-tests locust -f locustfile.py --headless \
+              --host http://localhost:8080 \
+              -u "$users" -r 100 -t 2m --reset-stats --only-summary \
+              --csv "../results/locust-$users" --html "../results/locust-$users.html" \
+              2>&1 | tail -40 | tee "results/locust-$users.log"
+          done
+
+      - name: WebSocket latency at 250, 500, 1,000 and 2,000 connections (fresh database)
+        run: |
+          ulimit -n 65536 || ulimit -n "$(ulimit -Hn)"
+          status=0
+          for connections in 250 500 1000 2000; do
+            docker compose down -v
+            docker compose up -d --wait
+            docker compose exec -T backend python -m scripts.seed
+            uv run --directory load-tests python -m dawri_load.ws_latency \
+              --connections "$connections" --calls 20 \
+              --json "../results/ws-$connections.json" || status=1
+          done
+          exit $status
+
+      - name: Summary
+        if: always()
+        working-directory: load-tests
+        run: |
+          uv run python -m dawri_load.summary ../results | tee ../results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          printf '\n### Hardware\n\n```\n%s\n```\n' "$(cat ../results/hardware.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 200
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation-load
+          path: results/
+
+  lighthouse:
+    name: Lighthouse on the ticket page (mobile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Runner hardware
+        run: |
+          mkdir -p results
+          { lscpu | grep -E '^(Model name|CPU\(s\))'; free -h | head -2; uname -sr; \
+            google-chrome --version; } | tee results/hardware.txt
+      - name: Start the stack
+        run: |
+          docker compose up --build -d --wait
+          docker compose exec -T backend python -m scripts.seed
+      - name: Lighthouse, 5 runs
+        working-directory: frontend
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          npm ci
+          node scripts/lighthouse-ticket.mjs --base http://localhost:8080 --runs 5 --out ../results
+      - name: Summary
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          r = json.load(open("results/lighthouse.json"))
+          print(f"### Lighthouse {r['lighthouse_version']}, {r['form_factor']}, median of {r['runs']}\n")
+          print("| Performance | Accessibility | Best practices | SEO | LCP (ms) | TBT (ms) | CLS |")
+          print("|---|---|---|---|---|---|---|")
+          m, t = r["median"], r["median_metrics"]
+          print(f"| {m['performance']} | {m['accessibility']} | {m['best-practices']} | {m['seo']} "
+                f"| {t['lcp_ms']} | {t['tbt_ms']} | {t['cls']} |")
+          print("\n```\n" + open("results/hardware.txt").read() + "```")
+          EOF
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation-lighthouse
+          path: results/
