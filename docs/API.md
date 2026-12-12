@@ -114,23 +114,32 @@ Staff ticket endpoints need an open counter session (`409 no_active_session` oth
 | `/ws/staff?token=...` | Staff | JWT |
 | `/ws/display/{slug}` | Display board | None (public data only) |
 
-Every message is JSON with a `type` and a `data` field.
+Every message is JSON with a `type` and a `data` field. On connect the server sends a snapshot (`ticket.updated`, `queue.changed` or `display.snapshot`), then live events.
 
 ### Server to client
 
 | Type | Sent to | Data |
 |---|---|---|
-| `ticket.updated` | Customer | status, position, eta_minutes, now_serving |
-| `ticket.near` | Customer | position (sent once at 3 positions away) |
-| `ticket.called` | Customer | counter name |
-| `queue.changed` | Staff | waiting list for the counter's services |
-| `display.called` | Display | ticket code, counter name |
-| `branch.status` | All | open, paused or closed |
-| `ping` | All | Heartbeat every 25 seconds |
+| `ticket.updated` | Customer | The same ticket object as `GET /tickets/{id}`: status, position, people_ahead, estimated_wait_min, now_serving, counter_name ... |
+| `ticket.near` | Customer | `position`, sent once when the ticket is 3 or fewer places from the front |
+| `ticket.called` | Customer | `counter_name` |
+| `queue.changed` | Staff | `service_ids` and `reason`; the staff screen reloads `GET /staff/queue` |
+| `display.snapshot` | Display | `branch_name` and the tickets being called or served now |
+| `display.called` | Display | `code`, `counter_name` |
+| `ping` | All | `null`, heartbeat every 25 seconds |
 
 ### Client to server
 
 | Type | Meaning |
 |---|---|
-| `pong` | Answer to `ping` |
-| `resync` | Ask for a full snapshot after reconnecting |
+| `pong` | Answer to `ping`. A socket that sends nothing for 60 seconds is closed |
+| `resync` | Ask for a full snapshot again (sent after every reconnect) |
+
+### Close codes
+
+| Code | Meaning | Client should reconnect |
+|---|---|---|
+| 4401 | Missing or wrong token | No |
+| 4403 | Not allowed (for example a customer account on the staff socket) | No |
+| 4404 | Unknown ticket or branch | No |
+| 4408 | No answer to the heartbeat | Yes |
