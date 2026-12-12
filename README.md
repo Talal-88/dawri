@@ -14,11 +14,13 @@ This project is under active development.
 | Area | What works |
 |---|---|
 | Customer | Join a queue at `/b/{branch}`, follow position, people ahead, estimated wait and now serving live at `/t/{ticket}`, take more time once, leave, follow a transfer. The ticket survives a refresh. Sound, vibration and tab-title alerts when almost called and when called |
+| Staff | Log in at `/login`, pick a free counter, call next (N), serve (S), complete (C), recall (R), no-show (X), transfer, recall missed customers during the hold time, live waiting list |
+| Display board | Full-screen `/display/{branch}` for a hall TV: latest call large, recent calls, clock in the branch's time zone, chime and highlight for each call |
 | Queue engine | Daily numbering per service, concurrency-safe "call next" (`SKIP LOCKED`), recall, serve, no-show with hold and expiry, transfer keeping the place in line |
 | Real time | WebSockets for customers, staff and display, fanned out through Redis pub/sub, with heartbeat, reconnect and resync |
 | Protection | One active ticket per device per branch, rate-limited joins, audit log of staff actions |
 
-Try the customer flow after seeding: open http://localhost:8080/b/demo on your phone or in a narrow browser window, take a ticket, then call it with the API as a staff user (the staff screen comes in the next phase).
+Try it after seeding: open http://localhost:8080/display/demo on one screen, http://localhost:8080/b/demo in a narrow window to take a ticket, and http://localhost:8080/staff (log in as `staff1@dawri.test`) to call it.
 
 ## Tech stack
 

@@ -96,7 +96,11 @@ export function StaffDashboard({
             <span
               className={`text-xs font-medium ${connection === 'open' ? 'text-emerald-700' : 'text-amber-700'}`}
             >
-              {connection === 'open' ? 'Live' : 'Reconnecting...'}
+              {connection === 'open'
+                ? 'Live'
+                : connection === 'connecting'
+                  ? 'Connecting...'
+                  : 'Reconnecting...'}
             </span>
             <Button variant="secondary" onClick={onChangeCounter} disabled={busy}>
               Change counter

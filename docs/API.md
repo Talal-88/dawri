@@ -66,10 +66,11 @@ Every error uses the same body:
 
 | Method | Path | Description |
 |---|---|---|
+| GET | `/staff/branch` | The branch's services and counters, with who works at each counter (admins pass `?branch_id=`) |
 | POST | `/staff/sessions` | Start working at a counter |
 | GET | `/staff/sessions/current` | The counter the staff member works at |
 | DELETE | `/staff/sessions/current` | Stop working at the counter |
-| GET | `/staff/queue` | Current ticket and waiting tickets for the counter's services |
+| GET | `/staff/queue` | Current ticket, waiting tickets for the counter's services, and missed customers (no-shows of this counter still inside the hold time, with `no_show_hold_min`) |
 | POST | `/staff/call-next` | Call the next ticket (completes a ticket still being served; refuses while a called ticket is not served yet) |
 | POST | `/staff/tickets/{id}/recall` | Call the same ticket again |
 | POST | `/staff/tickets/{id}/serve` | Customer arrived, start serving |
