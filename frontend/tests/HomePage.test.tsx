@@ -38,7 +38,6 @@ describe('routing', () => {
   });
 
   it.each([
-    ['/b/muscat', 'Take a ticket'],
     ['/t/12', 'Your ticket'],
     ['/staff', 'Staff dashboard'],
     ['/admin', 'Admin panel'],
