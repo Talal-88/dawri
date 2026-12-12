@@ -45,12 +45,13 @@ async def test_customer_socket_sends_a_snapshot_and_answers_resync(
     task = asyncio.create_task(
         ws.ticket_socket(as_ws(socket), joined.ticket.id, db_session, token=joined.token)
     )
-    await socket.wait_for_messages(2)
+    await socket.wait_for_messages(3)
     assert manager.count == 1
     socket.disconnect()
     await asyncio.wait_for(task, 5)
 
-    assert socket.types() == ["ticket.updated", "ticket.updated"]
+    # First in line: the snapshot is followed by "almost your turn", sent only once.
+    assert socket.types() == ["ticket.updated", "ticket.near", "ticket.updated"]
     assert socket.sent[0]["data"]["code"] == "A-001"
     assert manager.count == 0
 
@@ -90,7 +91,7 @@ async def test_staff_socket_connects_for_staff(
 ) -> None:
     branch = await make_branch(db_session)
     user = await make_user(db_session, branch_id=branch.id)
-    token = create_access_token(user.id, user.role)
+    token, _ = create_access_token(user.id, user.role.value)
     socket = FakeWebSocket()
 
     task = asyncio.create_task(ws.staff_socket(as_ws(socket), db_session, token=token))

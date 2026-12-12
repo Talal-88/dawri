@@ -63,9 +63,13 @@ class FakeWebSocket:
         self._sent_event = asyncio.Event()
 
     async def wait_for_messages(self, count: int) -> None:
-        """Wait (up to 5 seconds) until at least `count` messages were sent."""
+        """Wait (up to 5 seconds) until at least `count` messages were sent.
+
+        Fails at once if the server closed the socket, showing the close code.
+        """
         async with asyncio.timeout(5):
             while len(self.sent) < count:
+                assert self.close_code is None, f"socket closed with {self.close_code}"
                 self._sent_event.clear()
                 await self._sent_event.wait()
 
@@ -75,6 +79,7 @@ class FakeWebSocket:
     async def close(self, code: int = 1000) -> None:
         self.close_code = code
         self.incoming.put_nowait(None)
+        self._sent_event.set()
 
     async def send_json(self, data: dict[str, Any]) -> None:
         if self.fail_sends:
