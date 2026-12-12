@@ -206,3 +206,79 @@ async def test_end_session_and_transfer(api_client: AsyncClient, w: World) -> No
     assert old.json()["next_ticket_id"] == moved.json()["id"]
     assert ended.status_code == 204
     assert after.status_code == 409
+
+
+async def test_staff_branch_lists_services_and_counters(
+    api_client: AsyncClient, w: World, db_session: AsyncSession
+) -> None:
+    second = await make_counter(db_session, w.branch, [w.general], name="Counter 2")
+    colleague = await make_user(
+        db_session, branch_id=w.branch.id, role=UserRole.STAFF, full_name="Sara Al-Harthy"
+    )
+    colleague_token, _ = create_access_token(colleague.id, "staff")
+    await api_client.post(
+        "/api/v1/staff/sessions",
+        json={"counter_id": second.id},
+        headers={"Authorization": f"Bearer {colleague_token}"},
+    )
+    await start_counter(api_client, w)
+
+    response = await api_client.get("/api/v1/staff/branch", headers=w.headers)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["branch"]["slug"] == "muscat-main"
+    assert [s["prefix"] for s in body["services"]] == ["A", "B"]
+    counters = {c["name"]: c for c in body["counters"]}
+    assert counters["Counter 1"]["mine"] is True
+    assert counters["Counter 2"] == {
+        "id": second.id,
+        "name": "Counter 2",
+        "services": [{"id": w.general.id, "name_en": w.general.name_en, "prefix": "A"}],
+        "busy": True,
+        "occupied_by": "Sara Al-Harthy",
+        "mine": False,
+    }
+
+
+async def test_staff_branch_for_admin_needs_a_branch(
+    api_client: AsyncClient, w: World, db_session: AsyncSession
+) -> None:
+    admin = await make_user(db_session, role=UserRole.ADMIN, branch_id=None)
+    token, _ = create_access_token(admin.id, "admin")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    without = await api_client.get("/api/v1/staff/branch", headers=headers)
+    chosen = await api_client.get(
+        "/api/v1/staff/branch", params={"branch_id": w.branch.id}, headers=headers
+    )
+    missing = await api_client.get(
+        "/api/v1/staff/branch", params={"branch_id": 999_999}, headers=headers
+    )
+
+    assert without.status_code == 409
+    assert without.json()["error"]["code"] == "branch_required"
+    assert chosen.json()["branch"]["id"] == w.branch.id
+    assert missing.status_code == 404
+
+
+async def test_missed_customers_can_be_recalled_from_the_queue(
+    api_client: AsyncClient, w: World
+) -> None:
+    ticket_id, _ = await customer_joins(api_client, w, w.general)
+    await start_counter(api_client, w)
+    await api_client.post("/api/v1/staff/call-next", headers=w.headers)
+    await api_client.post(f"/api/v1/staff/tickets/{ticket_id}/no-show", headers=w.headers)
+
+    view = (await api_client.get("/api/v1/staff/queue", headers=w.headers)).json()
+
+    assert view["current"] is None
+    assert [t["code"] for t in view["missed"]] == ["A-001"]
+    assert view["missed"][0]["finished_at"] is not None
+    assert view["no_show_hold_min"] == w.branch.no_show_hold_min
+
+    recalled = await api_client.post(f"/api/v1/staff/tickets/{ticket_id}/recall", headers=w.headers)
+    assert recalled.json()["status"] == "called"
+    view = (await api_client.get("/api/v1/staff/queue", headers=w.headers)).json()
+    assert view["missed"] == []
+    assert view["current"]["code"] == "A-001"

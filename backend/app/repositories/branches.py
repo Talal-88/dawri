@@ -13,6 +13,35 @@ async def get_by_slug(session: AsyncSession, slug: str) -> Branch | None:
     )
 
 
+async def get_with_services(session: AsyncSession, branch_id: int) -> Branch | None:
+    return await session.scalar(
+        select(Branch).where(Branch.id == branch_id).options(selectinload(Branch.services))
+    )
+
+
+async def list_counters(session: AsyncSession, branch_id: int) -> list[Counter]:
+    rows = await session.scalars(
+        select(Counter)
+        .where(Counter.branch_id == branch_id, Counter.is_active.is_(True))
+        .options(selectinload(Counter.services))
+        .order_by(Counter.name)
+    )
+    return list(rows)
+
+
+async def open_sessions_by_counter(
+    session: AsyncSession, branch_id: int
+) -> dict[int, StaffSession]:
+    """Open staff sessions in the branch, with the staff member loaded, keyed by counter."""
+    rows = await session.scalars(
+        select(StaffSession)
+        .join(Counter, Counter.id == StaffSession.counter_id)
+        .where(Counter.branch_id == branch_id, StaffSession.ended_at.is_(None))
+        .options(selectinload(StaffSession.user))
+    )
+    return {s.counter_id: s for s in rows}
+
+
 async def get_service(session: AsyncSession, service_id: int) -> Service | None:
     return await session.get(Service, service_id)
 

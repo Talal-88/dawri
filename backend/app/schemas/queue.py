@@ -88,6 +88,7 @@ class StaffTicket(BaseModel):
     recall_count: int
     created_at: datetime
     called_at: datetime | None
+    finished_at: datetime | None
 
 
 class CallNextResponse(BaseModel):
@@ -98,6 +99,27 @@ class StaffQueue(BaseModel):
     session: StaffSessionRead
     current: StaffTicket | None
     waiting: list[StaffTicket]
+    missed: list[StaffTicket] = Field(
+        description="No-shows of this counter that can still be recalled, newest first"
+    )
+    no_show_hold_min: int
+
+
+class CounterOption(BaseModel):
+    id: int
+    name: str
+    services: list[ServiceBrief]
+    busy: bool = Field(description="Someone is working at this counter")
+    occupied_by: str | None = Field(description="Name of the staff member working there")
+    mine: bool = Field(description="The current user works at this counter")
+
+
+class StaffBranch(BaseModel):
+    """What a staff member needs before choosing a counter."""
+
+    branch: BranchPublic
+    services: list[ServiceBrief]
+    counters: list[CounterOption]
 
 
 class TransferRequest(BaseModel):

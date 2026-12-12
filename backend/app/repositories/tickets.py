@@ -125,6 +125,20 @@ async def list_waiting(
     return list(rows)
 
 
+async def list_missed(session: AsyncSession, counter_id: int, since: datetime) -> list[Ticket]:
+    """No-show tickets of this counter that can still be recalled (newest first)."""
+    rows = await session.scalars(
+        select(Ticket)
+        .where(
+            Ticket.counter_id == counter_id,
+            Ticket.status == TicketStatus.NO_SHOW,
+            Ticket.finished_at >= since,
+        )
+        .order_by(Ticket.finished_at.desc())
+    )
+    return list(rows)
+
+
 async def current_for_counter(session: AsyncSession, counter_id: int) -> Ticket | None:
     return await session.scalar(
         select(Ticket)
