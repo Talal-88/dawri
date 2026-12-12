@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+
+Phase 3: queue engine.
+
+### Added
+
+- Join a queue: codes such as `A-001`, numbered per service and restarting each day in the branch's time zone; position, people ahead and estimated wait.
+- Concurrency-safe "call next" with `SELECT ... FOR UPDATE SKIP LOCKED`, proven by a test where 20 staff call next at the same time over 1,000 tickets with no duplicates and no skips; concurrent joins always get unique consecutive numbers.
+- Ticket actions: recall, serve, complete, no-show with a hold time and automatic expiry, transfer that keeps the queue position, leave, and "more time" (move back 3 places once).
+- Staff endpoints for counter sessions, the waiting list, call next and ticket actions; customer endpoints for branch, services, join, ticket status, more time and leave.
+- One active ticket per device per branch, and a Redis rate limit on joins per IP address (429 with `Retry-After`, fails open if Redis is down).
+- Audit log rows for every staff action and customer leave or more-time, written in the same transaction as the change.
+
+### Changed
+
+- Demo services are open all day so the demo works at any time.
+- `created_at` and `started_at` get their value in Python as well as in the database, so async code never reloads them.
+
 ## [0.2.0] - 2026-12-11
 
 Phase 2: data model and authentication.
@@ -39,6 +57,7 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Talal-88/dawri/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Talal-88/dawri/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Talal-88/dawri/releases/tag/v0.1.0
