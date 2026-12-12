@@ -120,7 +120,8 @@ class ConnectionManager:
             return
 
         customers = [c for c in connections if c.kind == "customer" and c.ticket_id]
-        views = await self.customer_views([c.ticket_id for c in customers if c.ticket_id])
+        ticket_ids = [c.ticket_id for c in customers if c.ticket_id]
+        views = await self.customer_views(ticket_ids) if ticket_ids else {}
 
         sends: list[Coroutine[Any, Any, object]] = []
         for connection in connections:

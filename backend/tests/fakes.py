@@ -1,7 +1,10 @@
 """In-memory stand-ins for external services used in tests."""
 
+import asyncio
 import time
+from typing import Any
 
+from fastapi import WebSocketDisconnect
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 
@@ -44,3 +47,49 @@ class FakeRedis:
         if key not in self.expires_at:
             return -1
         return max(int(self.expires_at[key] - self.now), 0)
+
+
+class FakeWebSocket:
+    """Enough of starlette's WebSocket to drive the endpoints and the connection manager."""
+
+    def __init__(self, incoming: list[str] | None = None, *, fail_sends: bool = False) -> None:
+        self.sent: list[dict[str, Any]] = []
+        self.incoming: asyncio.Queue[str | None] = asyncio.Queue()
+        for text in incoming or []:
+            self.incoming.put_nowait(text)
+        self.accepted = False
+        self.close_code: int | None = None
+        self.fail_sends = fail_sends
+        self._sent_event = asyncio.Event()
+
+    async def wait_for_messages(self, count: int) -> None:
+        """Wait (up to 5 seconds) until at least `count` messages were sent."""
+        async with asyncio.timeout(5):
+            while len(self.sent) < count:
+                self._sent_event.clear()
+                await self._sent_event.wait()
+
+    async def accept(self) -> None:
+        self.accepted = True
+
+    async def close(self, code: int = 1000) -> None:
+        self.close_code = code
+        self.incoming.put_nowait(None)
+
+    async def send_json(self, data: dict[str, Any]) -> None:
+        if self.fail_sends:
+            raise RuntimeError("socket closed")
+        self.sent.append(data)
+        self._sent_event.set()
+
+    async def receive_text(self) -> str:
+        text = await self.incoming.get()
+        if text is None:
+            raise WebSocketDisconnect(code=self.close_code or 1000)
+        return text
+
+    def disconnect(self) -> None:
+        self.incoming.put_nowait(None)
+
+    def types(self) -> list[str]:
+        return [message["type"] for message in self.sent]
