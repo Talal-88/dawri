@@ -1,5 +1,7 @@
 """FastAPI application entry point."""
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,6 +16,8 @@ from app.core.logging import configure_logging, get_logger
 from app.core.middleware import request_logging_middleware
 from app.core.redis import redis_client
 from app.db.session import engine
+from app.realtime.broker import RedisBroker, get_broker
+from app.realtime.manager import manager
 from app.schemas.errors import ErrorResponse
 
 
@@ -22,7 +26,19 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     logger = get_logger(__name__)
     logger.info("startup", version=settings.app_version, env=settings.app_env)
+
+    # Each worker subscribes once and forwards branch events to its own WebSockets.
+    subscriber: asyncio.Task[None] | None = None
+    current_broker = get_broker()
+    if isinstance(current_broker, RedisBroker):
+        subscriber = asyncio.create_task(current_broker.listen(manager.dispatch))
+
     yield
+
+    if subscriber is not None:
+        subscriber.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await subscriber
     await redis_client.aclose()
     await engine.dispose()
     logger.info("shutdown")

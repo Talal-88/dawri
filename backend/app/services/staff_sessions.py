@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.db.models import StaffSession, User, UserRole
+from app.realtime import broker
 from app.repositories import branches as branches_repo
 from app.services import audit
 from app.services.queue import utcnow
@@ -37,6 +38,8 @@ async def start(session: AsyncSession, user: User, counter_id: int) -> StaffSess
         counter=counter.name,
     )
     await session.commit()
+    # Open counters change the estimated wait of every customer of these services.
+    await broker.publish(counter.branch_id, [s.id for s in counter.services], "counter_opened")
     return staff_session
 
 
@@ -58,3 +61,8 @@ async def end(session: AsyncSession, user: User) -> None:
         counter=staff_session.counter.name,
     )
     await session.commit()
+    await broker.publish(
+        staff_session.counter.branch_id,
+        [s.id for s in staff_session.counter.services],
+        "counter_closed",
+    )
