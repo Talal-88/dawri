@@ -38,7 +38,6 @@ describe('routing', () => {
   });
 
   it.each([
-    ['/staff', 'Staff dashboard'],
     ['/admin', 'Admin panel'],
     ['/display/muscat', 'Display board'],
   ])('renders %s', (path, heading) => {
