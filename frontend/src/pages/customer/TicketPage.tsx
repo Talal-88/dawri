@@ -44,7 +44,7 @@ function ConnectionBadge({ state }: { state: ConnectionState }) {
       }`}
     >
       <span className={`size-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-      {live ? 'Live' : 'Reconnecting...'}
+      {live ? 'Live' : state === 'connecting' ? 'Connecting...' : 'Reconnecting...'}
     </span>
   );
 }

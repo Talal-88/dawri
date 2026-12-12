@@ -149,7 +149,7 @@ export function JoinPage() {
             <Card className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold">{service.name_en}</h2>
-                <p lang="ar" dir="rtl" className="text-start text-sm text-slate-500">
+                <p lang="ar" dir="rtl" className="text-left text-sm text-slate-500">
                   {service.name_ar}
                 </p>
                 <p className="mt-1 text-sm text-slate-600">
