@@ -83,10 +83,11 @@ export function DisplayPage() {
 
   const connection = useRealtime(`/ws/display/${encodeURIComponent(slug)}`, onMessage);
 
-  async function start() {
-    await unlockSound();
-    await document.documentElement.requestFullscreen?.().catch(() => undefined);
+  function start() {
+    // Close the overlay first: a browser that refuses or ignores full screen must not block it.
     setStarted(true);
+    void unlockSound();
+    document.documentElement.requestFullscreen?.().catch(() => undefined);
   }
 
   const [latest, ...recent] = rows;
@@ -151,7 +152,7 @@ export function DisplayPage() {
         <div className="fixed inset-0 flex items-center justify-center bg-slate-950/90">
           <button
             type="button"
-            onClick={() => void start()}
+            onClick={start}
             className="rounded-3xl bg-brand-600 px-12 py-8 text-4xl font-semibold hover:bg-brand-700"
           >
             Start display
