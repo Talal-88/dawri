@@ -37,7 +37,7 @@ test('a customer joins, staff calls them and the ticket page and display board f
 
   await staff.getByRole('button', { name: 'Start serving' }).click();
   await expect(customer.getByText('Being served', { exact: true }).first()).toBeVisible();
-  await staff.getByRole('button', { name: 'Complete' }).click();
+  await staff.getByRole('button', { name: 'Complete', exact: true }).click();
   await expect(customer.getByText('Done', { exact: true }).first()).toBeVisible();
 
   // A refresh keeps the ticket: the token is stored on the device.
