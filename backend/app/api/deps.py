@@ -3,15 +3,16 @@
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.security import InvalidTokenError, decode_access_token
-from app.db.models import User, UserRole
+from app.db.models import StaffSession, User, UserRole
 from app.db.session import get_session
 from app.repositories import users as users_repo
+from app.services import staff_sessions
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
@@ -52,3 +53,19 @@ def require_roles(*roles: UserRole) -> Callable[[User], Awaitable[User]]:
 
 StaffUser = Annotated[User, Depends(require_roles(UserRole.STAFF, UserRole.ADMIN))]
 AdminUser = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
+
+
+async def get_staff_session(session: SessionDep, user: StaffUser) -> StaffSession:
+    """The counter session of the logged-in staff member; 409 if they have not chosen one."""
+    return await staff_sessions.require_open(session, user)
+
+
+CurrentStaffSession = Annotated[StaffSession, Depends(get_staff_session)]
+
+TicketToken = Annotated[
+    str | None,
+    Header(
+        alias="X-Ticket-Token",
+        description="Token returned when the ticket was created (stored on the device)",
+    ),
+]

@@ -13,3 +13,7 @@ class ErrorBody(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorBody
+
+
+# Type of the `responses=` argument used to document error responses on routes.
+ResponsesDoc = dict[int | str, dict[str, Any]]
