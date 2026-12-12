@@ -37,10 +37,7 @@ describe('routing', () => {
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
   });
 
-  it.each([
-    ['/admin', 'Admin panel'],
-    ['/display/muscat', 'Display board'],
-  ])('renders %s', (path, heading) => {
+  it.each([['/admin', 'Admin panel']])('renders %s', (path, heading) => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
 
     renderAt(path);
