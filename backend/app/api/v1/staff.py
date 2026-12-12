@@ -1,14 +1,21 @@
 """Staff endpoints: work at a counter and serve customers."""
 
-from fastapi import APIRouter, Response, status
+from datetime import timedelta
+
+from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import CurrentStaffSession, SessionDep, StaffUser
-from app.db.models import Branch, StaffSession, Ticket
+from app.core.errors import ConflictError, NotFoundError
+from app.db.models import Branch, StaffSession, Ticket, UserRole
+from app.repositories import branches as branches_repo
 from app.repositories import tickets as tickets_repo
 from app.schemas.errors import ErrorResponse, ResponsesDoc
 from app.schemas.queue import (
+    BranchPublic,
     CallNextResponse,
+    CounterOption,
     ServiceBrief,
+    StaffBranch,
     StaffQueue,
     StaffSessionCreate,
     StaffSessionRead,
@@ -39,6 +46,42 @@ def session_read(staff_session: StaffSession) -> StaffSessionRead:
 
 def staff_ticket(ticket: Ticket) -> StaffTicket:
     return StaffTicket.model_validate(ticket)
+
+
+@router.get("/branch", response_model=StaffBranch, responses=ERRORS)
+async def staff_branch(
+    session: SessionDep,
+    user: StaffUser,
+    branch_id: int | None = Query(default=None, description="Admins only: which branch"),
+) -> StaffBranch:
+    """The branch's services and counters, with who works where."""
+    target = branch_id if user.role == UserRole.ADMIN and branch_id else user.branch_id
+    if target is None:
+        raise ConflictError("Choose a branch first.", code="branch_required")
+    branch = await branches_repo.get_with_services(session, target)
+    if branch is None:
+        raise NotFoundError("This branch does not exist.", code="branch_not_found")
+    counters = await branches_repo.list_counters(session, branch.id)
+    open_sessions = await branches_repo.open_sessions_by_counter(session, branch.id)
+    return StaffBranch(
+        branch=BranchPublic.model_validate(branch),
+        services=[ServiceBrief.model_validate(s) for s in branch.services if s.is_active],
+        counters=[
+            CounterOption(
+                id=counter.id,
+                name=counter.name,
+                services=[ServiceBrief.model_validate(s) for s in counter.services],
+                busy=counter.id in open_sessions,
+                occupied_by=(
+                    open_sessions[counter.id].user.full_name
+                    if counter.id in open_sessions
+                    else None
+                ),
+                mine=counter.id in open_sessions and open_sessions[counter.id].user_id == user.id,
+            )
+            for counter in counters
+        ],
+    )
 
 
 @router.post(
@@ -81,10 +124,14 @@ async def staff_queue(session: SessionDep, staff_session: CurrentStaffSession) -
         session, [s.id for s in counter.services if s.is_active], branch_day
     )
     current = await tickets_repo.current_for_counter(session, counter.id)
+    since = queue.utcnow() - timedelta(minutes=branch.no_show_hold_min)
+    missed = await tickets_repo.list_missed(session, counter.id, since)
     return StaffQueue(
         session=session_read(staff_session),
         current=staff_ticket(current) if current else None,
         waiting=[staff_ticket(t) for t in waiting],
+        missed=[staff_ticket(t) for t in missed],
+        no_show_hold_min=branch.no_show_hold_min,
     )
 
 
