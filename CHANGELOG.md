@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
+Phase 7: admin panel and QR codes.
+
+### Added
+
+- Admin API for branches, services, counters and staff accounts. Nothing is deleted; services, counters and accounts are deactivated so old tickets and audit rows keep their links. Conflicts return clear `409` codes.
+- Queue status: admins open, pause or close a branch, and screens are told at once.
+- QR codes for each branch as PNG or SVG, encoding the join link built from the new `PUBLIC_APP_URL` setting.
+- Audit log endpoint with branch and action filters and page-by-page loading. Every admin change is recorded.
+- Deactivating an account or moving it to another branch ends its counter session.
+- Admin panel at `/admin` (admins only): queue status, branch settings, services with Arabic names and hours, counters and the services they serve, staff accounts with password reset, and the audit log.
+- Printable QR poster for the branch entrance with a bilingual call to action.
+
+### Fixed
+
+- The fake Redis clock in tests starts at zero, so whole-second TTLs no longer round down.
+
 ## [0.6.0] - 2026-12-12
 
 Phase 6: staff dashboard and display board.
@@ -101,7 +119,8 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Talal-88/dawri/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Talal-88/dawri/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Talal-88/dawri/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Talal-88/dawri/compare/v0.3.0...v0.4.0
