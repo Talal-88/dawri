@@ -4,7 +4,7 @@ from collections.abc import Collection, Sequence
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select, tuple_, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -237,7 +237,7 @@ async def now_serving(
     """Code of the last ticket called per service and day."""
     rows = await session.execute(
         select(Ticket.service_id, Ticket.service_day, Ticket.code)
-        .distinct(Ticket.service_id, Ticket.service_day)
+        .ext(distinct_on(Ticket.service_id, Ticket.service_day))
         .where(
             Ticket.service_id.in_(service_ids),
             Ticket.service_day.in_(days),
