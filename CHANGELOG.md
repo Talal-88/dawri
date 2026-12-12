@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
+Phase 4: real-time layer.
+
+### Added
+
+- WebSocket endpoints: `/ws/tickets/{id}` for customers (position updates, a one-time "almost your turn" message and the call itself), `/ws/staff` for queue changes and `/ws/display/{slug}` for the hall display.
+- Redis pub/sub fan-out: every queue change publishes one event after it commits, and every backend worker forwards it to its own sockets, so several workers stay in sync.
+- Heartbeat every 25 seconds, idle sockets closed after 60 seconds, and `resync` to request a full snapshot.
+- `GET /branches/{slug}/display` with the tickets being called now.
+- Frontend WebSocket client and `useRealtime` hook with exponential backoff, jitter, heartbeat answers and resync after reconnecting.
+
+### Changed
+
+- Customer ticket views are built in batches with a fixed number of queries (one window query for all positions), so pushing an update to many connected customers does not need several queries per customer.
+
 ## [0.3.0] - 2026-12-12
 
 Phase 3: queue engine.
@@ -57,7 +73,8 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Talal-88/dawri/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Talal-88/dawri/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Talal-88/dawri/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Talal-88/dawri/releases/tag/v0.1.0
