@@ -2,6 +2,9 @@
 
 from pydantic import BaseModel, Field
 
+# A waiting customer at this position or closer gets the "almost your turn" alert.
+NEAR_POSITION = 3
+
 
 class CalledInfo(BaseModel):
     ticket_id: int

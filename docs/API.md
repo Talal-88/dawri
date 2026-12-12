@@ -54,6 +54,9 @@ Every error uses the same body:
 | GET | `/tickets/{id}` | Ticket status, position and estimated wait |
 | POST | `/tickets/{id}/more-time` | Move back a few positions, once per ticket |
 | DELETE | `/tickets/{id}` | Leave the queue |
+| GET | `/push/config` | Whether Web Push is on, and the VAPID public key |
+| PUT | `/tickets/{id}/push` | Get this ticket's alerts as push notifications (`PushSubscription.toJSON()` plus `lang`) |
+| DELETE | `/tickets/{id}/push` | Stop push notifications for this ticket |
 | POST | `/tickets/{id}/push-subscription` | Register a Web Push subscription |
 
 ### Display board
@@ -90,6 +93,8 @@ Staff ticket endpoints need an open counter session (`409 no_active_session` oth
 | No-show | Held for the branch's `no_show_hold_min`; can be recalled during the hold, then expires |
 | Transfer | Old ticket becomes `transferred`, a new waiting ticket keeps the original `priority_at` |
 | One per device | A device (token) holds at most one active ticket per branch (`409 active_ticket_exists`) |
+| Estimated wait | People ahead x minutes per customer / open counters. Minutes per customer blend the last 20 real service times of the service (14 days, each capped at 60 minutes) with the admin's default, which counts as 5 customers |
+| Push alerts | "Almost your turn" once when the ticket reaches position 3, and "your turn" on every call. Endpoints must be https on a known push service (`PUSH_ALLOWED_HOSTS`); gone subscriptions (404, 410) are deleted |
 | Audit | Every staff action and customer leave or more-time writes an `audit_logs` row |
 
 ### Admin (JWT, role admin)
@@ -107,6 +112,15 @@ Staff ticket endpoints need an open counter session (`409 no_active_session` oth
 | GET, POST | `/admin/users` | List accounts (`?branch_id=`) and create staff or admin accounts |
 | PATCH | `/admin/users/{id}` | Change name, role, branch, reset the password, or deactivate |
 | GET | `/admin/audit-logs` | Audit log, newest first (`?branch_id=&action=&limit=`, next page with `before_id=next_before_id`) |
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/admin/analytics/summary` | Totals, average and 90th percentile wait, average service time, per service and per day (`?branch_id=&from=&to=`) |
+| GET | `/admin/analytics/heatmap` | Tickets by ISO weekday and hour in the branch's time zone |
+| GET | `/admin/analytics/staff` | Called, served, no-shows and average service time per staff member |
+| GET | `/admin/reports/daily.csv` | One row per ticket of a day (`?branch_id=&day=`), UTF-8 with BOM for Excel, formula-like cells escaped |
+
+Analytics ranges are service days in the branch's time zone, `from` and `to` inclusive, at most 366 days (`400 invalid_range`); without them the last 7 days. Waiting time is joining to being called; service time is serve to complete.
 
 Nothing is deleted: services, counters and accounts are deactivated, so old tickets and audit rows keep their links. Admin conflicts return `409` with these codes:
 

@@ -15,10 +15,12 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import request_logging_middleware
 from app.core.redis import redis_client
-from app.db.session import engine
+from app.db.session import SessionFactory, engine
+from app.realtime import broker
 from app.realtime.broker import RedisBroker, get_broker
 from app.realtime.manager import manager
 from app.schemas.errors import ErrorResponse
+from app.services import push
 
 
 @asynccontextmanager
@@ -33,7 +35,18 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if isinstance(current_broker, RedisBroker):
         subscriber = asyncio.create_task(current_broker.listen(manager.dispatch))
 
+    # Web Push runs on the worker that made the change, so each alert is sent once.
+    push_listener = None
+    if settings.push_enabled:
+        push_listener = push.make_listener(SessionFactory, push.WebPushSender(settings))
+        broker.add_local_listener(push_listener)
+    logger.info("web_push", enabled=settings.push_enabled)
+
     yield
+
+    if push_listener is not None:
+        broker.remove_local_listener(push_listener)
+    await broker.drain_local_listeners()
 
     if subscriber is not None:
         subscriber.cancel()

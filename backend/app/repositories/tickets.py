@@ -294,3 +294,40 @@ async def recent_called(
         .limit(limit)
     )
     return [(row[0], row[1]) for row in rows]
+
+
+async def recent_service_minutes(
+    session: AsyncSession,
+    service_ids: Collection[int],
+    since: datetime,
+    per_service: int,
+    max_minutes: float,
+) -> dict[int, tuple[float, int]]:
+    """Sum and count of the latest real service times (minutes, each capped) of each service."""
+    if not service_ids:
+        return {}
+    minutes = func.least(
+        func.extract("epoch", Ticket.finished_at - Ticket.served_at) / 60, max_minutes
+    )
+    ranked = (
+        select(
+            Ticket.service_id,
+            minutes.label("minutes"),
+            func.row_number()
+            .over(partition_by=Ticket.service_id, order_by=Ticket.finished_at.desc())
+            .label("rank"),
+        )
+        .where(
+            Ticket.service_id.in_(service_ids),
+            Ticket.status == TicketStatus.SERVED,
+            Ticket.served_at.is_not(None),
+            Ticket.finished_at >= since,
+        )
+        .subquery()
+    )
+    rows = await session.execute(
+        select(ranked.c.service_id, func.sum(ranked.c.minutes), func.count())
+        .where(ranked.c.rank <= per_service)
+        .group_by(ranked.c.service_id)
+    )
+    return {row[0]: (float(row[1]), int(row[2])) for row in rows}

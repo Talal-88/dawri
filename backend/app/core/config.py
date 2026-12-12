@@ -39,6 +39,19 @@ class Settings(BaseSettings):
     # Public address of the web app, used in QR codes (for example https://queue.example.com).
     public_app_url: str = "http://localhost:8080"
 
+    # Web Push (VAPID). Generate a pair with scripts/generate_vapid_keys.py; empty turns push off.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:admin@example.com"
+    # Push endpoints must be on one of these hosts (or a subdomain), so a client cannot make the
+    # server send requests to any address it likes (SSRF).
+    push_allowed_hosts: Annotated[list[str], NoDecode] = [
+        "fcm.googleapis.com",
+        "push.services.mozilla.com",
+        "notify.windows.com",
+        "push.apple.com",
+    ]
+
     # Joins allowed per client IP address per window (protects the queue from spam).
     join_rate_limit: int = 10
     join_rate_window_seconds: int = 60
@@ -47,12 +60,16 @@ class Settings(BaseSettings):
     seed_admin_password: str = Field(default="DawriAdmin-2026", min_length=8)
     seed_staff_password: str = Field(default="DawriStaff-2026", min_length=8)
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "push_allowed_hosts", mode="before")
     @classmethod
     def split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @property
+    def push_enabled(self) -> bool:
+        return bool(self.vapid_public_key and self.vapid_private_key)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
