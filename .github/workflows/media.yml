@@ -41,6 +41,7 @@ jobs:
       - name: Build the demo GIF (staff screen and phone side by side)
         working-directory: frontend/e2e-media
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           mkdir -p ../../docs-images
           cp join.png ticket.png ticket-ar.png staff.png display.png analytics.png ../../docs-images/
           filters="[0:v]scale=-2:540,fps=8[s];[1:v]scale=-2:540,fps=8[p];[s][p]hstack=inputs=2,split[a][b];[a]palettegen=max_colors=96[pal];[b][pal]paletteuse=dither=bayer:bayer_scale=4"
