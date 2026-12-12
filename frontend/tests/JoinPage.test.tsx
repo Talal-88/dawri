@@ -72,7 +72,7 @@ describe('JoinPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Demo Branch' })).toBeInTheDocument();
     expect(screen.getByText('4 people waiting · About 12 min')).toBeInTheDocument();
-    expect(screen.getByText('خدمات عامة')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByText('خدمات عامة')).toHaveAttribute('lang', 'ar');
     expect(screen.getByRole('button', { name: /Accounts/ })).toBeDisabled();
   });
 
@@ -117,7 +117,9 @@ describe('JoinPage', () => {
     });
     renderJoin();
 
-    expect(await screen.findByText('A-007')).toBeInTheDocument();
+    expect(
+      await screen.findByText('You already have ticket A-007 in this branch.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View my ticket' })).toHaveAttribute('href', '/t/9');
     expect(screen.getByRole('button', { name: /General/ })).toBeDisabled();
   });

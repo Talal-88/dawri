@@ -84,14 +84,14 @@ describe('DisplayPage', () => {
     expect(screen.getByTestId('latest-code')).toHaveTextContent('A-004');
     const recent = screen.getByRole('list', { name: 'Recent calls' });
     expect(within(recent).getByText('B-002')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start display' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Start display/ })).toBeInTheDocument();
   });
 
   it('starts on click and shows new calls live', async () => {
     renderDisplay();
     await screen.findByRole('heading', { name: 'Demo Branch' });
-    await userEvent.click(screen.getByRole('button', { name: 'Start display' }));
-    expect(screen.queryByRole('button', { name: 'Start display' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Start display/ }));
+    expect(screen.queryByRole('button', { name: /Start display/ })).not.toBeInTheDocument();
 
     const socket = await vi.waitFor(() => FakeWebSocket.latest());
     expect(socket.url).toMatch(/\/ws\/display\/demo$/);

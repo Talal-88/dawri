@@ -13,30 +13,22 @@ import {
   listServices,
 } from '../../api/customer';
 import { Button, Card, Notice, Spinner } from '../../components/ui';
+import { errorMessage } from '../../i18n/errors';
+import { useTranslation } from '../../i18n/useTranslation';
 import { formatPeople, formatWait } from '../../lib/format';
 import { findByBranch, findByTicket, forgetTicket, saveTicket } from '../../lib/ticketStore';
 
 type LoadState =
   | { kind: 'loading' }
   | { kind: 'not_found' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; error: unknown }
   | { kind: 'ready'; branch: Branch; services: Service[] };
 
 const BRANCH_MESSAGES: Record<Branch['status'], string | null> = {
   open: null,
-  paused: 'This branch has paused new tickets for a moment. Please try again shortly.',
-  closed: 'This branch is closed right now.',
+  paused: 'join.paused',
+  closed: 'join.closed',
 };
-
-function joinErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.code === 'rate_limited') {
-      return 'Too many attempts from this network. Please wait a minute and try again.';
-    }
-    return error.message;
-  }
-  return 'Could not reach the server. Check your connection and try again.';
-}
 
 function existingTicketId(error: unknown): number | null {
   if (!(error instanceof ApiError) || error.code !== 'active_ticket_exists') return null;
@@ -47,10 +39,11 @@ function existingTicketId(error: unknown): number | null {
 export function JoinPage() {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
+  const { t, lang } = useTranslation();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [current, setCurrent] = useState<Ticket | null>(null);
   const [joiningId, setJoiningId] = useState<number | null>(null);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<unknown>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,7 +54,7 @@ export function JoinPage() {
         if (error instanceof ApiError && error.status === 404) {
           setState({ kind: 'not_found' });
         } else {
-          setState({ kind: 'error', message: joinErrorMessage(error) });
+          setState({ kind: 'error', error });
         }
       });
     return () => controller.abort();
@@ -98,21 +91,21 @@ export function JoinPage() {
         void navigate(`/t/${existing}`);
         return;
       }
-      setJoinError(joinErrorMessage(error));
+      setJoinError(error);
       setJoiningId(null);
     }
   }
 
-  if (state.kind === 'loading') return <Spinner />;
+  if (state.kind === 'loading') return <Spinner label={t('common.loading')} />;
   if (state.kind === 'not_found') {
     return (
       <Card>
-        <h1 className="text-xl font-semibold">Branch not found</h1>
-        <p className="mt-2 text-slate-600">Check the link or scan the QR code again.</p>
+        <h1 className="text-xl font-semibold">{t('join.branchNotFound')}</h1>
+        <p className="mt-2 text-slate-600">{t('join.branchNotFoundText')}</p>
       </Card>
     );
   }
-  if (state.kind === 'error') return <Notice tone="error">{state.message}</Notice>;
+  if (state.kind === 'error') return <Notice tone="error">{errorMessage(state.error, t)}</Notice>;
 
   const { branch, services } = state;
   const branchMessage = BRANCH_MESSAGES[branch.status];
@@ -121,50 +114,54 @@ export function JoinPage() {
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
       <header>
-        <p className="text-sm text-slate-500">Take a ticket</p>
+        <p className="text-sm text-slate-500">{t('join.takeTicket')}</p>
         <h1 className="text-2xl font-bold">{branch.name}</h1>
       </header>
 
-      {branchMessage && <Notice tone="warning">{branchMessage}</Notice>}
+      {branchMessage && <Notice tone="warning">{t(branchMessage)}</Notice>}
 
       {current && (
         <Notice tone="success">
-          <p>
-            You already have ticket <strong className="font-mono">{current.code}</strong> in this
-            branch.
-          </p>
+          <p>{t('join.already', { code: current.code })}</p>
           <Link to={`/t/${current.id}`} className="mt-2 inline-block font-semibold underline">
-            View my ticket
+            {t('join.viewTicket')}
           </Link>
         </Notice>
       )}
 
-      {joinError && <Notice tone="error">{joinError}</Notice>}
+      {joinError !== null && <Notice tone="error">{errorMessage(joinError, t)}</Notice>}
 
-      {services.length === 0 && <Notice>No services are available in this branch.</Notice>}
+      {services.length === 0 && <Notice>{t('join.noServices')}</Notice>}
 
-      <ul className="flex flex-col gap-3" aria-label="Services">
+      <ul className="flex flex-col gap-3" aria-label={t('join.services')}>
         {services.map((service) => (
           <li key={service.id}>
             <Card className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="text-lg font-semibold">{service.name_en}</h2>
-                <p lang="ar" dir="rtl" className="text-left text-sm text-slate-500">
-                  {service.name_ar}
+                <h2 className="text-lg font-semibold">
+                  {lang === 'ar' ? service.name_ar : service.name_en}
+                </h2>
+                <p lang={lang === 'ar' ? 'en' : 'ar'} dir="auto" className="text-sm text-slate-500">
+                  {lang === 'ar' ? service.name_en : service.name_ar}
                 </p>
                 <p className="mt-1 text-sm text-slate-600">
                   {service.is_open
-                    ? `${formatPeople(service.waiting_count)} waiting · ${formatWait(service.estimated_wait_min)}`
-                    : 'Closed now'}
+                    ? t('join.waiting', {
+                        people: formatPeople(service.waiting_count, t),
+                        wait: formatWait(service.estimated_wait_min, t),
+                      })
+                    : t('join.closedNow')}
                 </p>
               </div>
               <Button
                 onClick={() => void join(service)}
                 disabled={!canJoin || !service.is_open || joiningId !== null}
-                aria-label={`Take a ticket for ${service.name_en}`}
+                aria-label={t('join.takeFor', {
+                  service: lang === 'ar' ? service.name_ar : service.name_en,
+                })}
                 className="shrink-0"
               >
-                {joiningId === service.id ? 'Joining...' : 'Take ticket'}
+                {joiningId === service.id ? t('join.joining') : t('join.take')}
               </Button>
             </Card>
           </li>
