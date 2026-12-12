@@ -1,7 +1,6 @@
 """Demo data for development and demonstrations. Safe to run more than once."""
 
 from dataclasses import dataclass, field
-from datetime import time
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -70,8 +69,6 @@ async def _ensure_services(
                 name_en=name_en,
                 name_ar=name_ar,
                 prefix=prefix,
-                opens_at=time(8, 0),
-                closes_at=time(14, 0),
                 default_service_min=minutes,
             )
             branch.services.append(service)

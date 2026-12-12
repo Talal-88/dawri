@@ -1,5 +1,8 @@
 """Password hashing (Argon2id) and JWT access tokens."""
 
+import hashlib
+import hmac
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -88,3 +91,20 @@ def decode_access_token(token: str) -> TokenPayload:
         role=str(claims["role"]),
         expires_at=datetime.fromtimestamp(claims["exp"], tz=UTC),
     )
+
+
+# ---- Anonymous ticket tokens (see docs/adr/0003-anonymous-ticket-tokens.md) ----
+
+
+def generate_ticket_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_ticket_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def ticket_token_matches(token: str, token_hash: str | None) -> bool:
+    if token_hash is None:
+        return False
+    return hmac.compare_digest(hash_ticket_token(token), token_hash)
