@@ -77,7 +77,8 @@ describe('TicketPage', () => {
     expect(screen.getByText('About 15 min')).toBeInTheDocument();
     expect(screen.getByText('A-001')).toBeInTheDocument();
 
-    const socket = FakeWebSocket.latest();
+    // The socket opens in an effect right after the ticket is shown.
+    const socket = await vi.waitFor(() => FakeWebSocket.latest());
     expect(socket.url).toMatch(/\/ws\/tickets\/5\?token=tok$/);
     act(() => socket.open());
     expect(screen.getByText('Live')).toBeInTheDocument();
