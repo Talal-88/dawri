@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
+Phase 5: customer app.
+
+### Added
+
+- Join page at `/b/{branch}`: branch status, open services with people waiting and estimated wait, clear messages for closed or paused branches, closed services and rate limits.
+- Live ticket page at `/t/{ticket}`: code, status, position, people ahead, estimated wait and now serving, updated over the WebSocket with a connection indicator.
+- More time (once) and leave, both with a confirmation step; final states explain what happened; a transferred ticket opens the new one on the same phone.
+- Tickets are kept on the device, so a refresh or a new tab keeps them; joining again from the same phone goes to the existing ticket.
+- Alerts when almost called and when called: vibration, a Web Audio chime after the customer turns sound on, and the call shown in the tab title. Each alert fires only once.
+
+### Fixed
+
+- The "now serving" query uses `postgresql.distinct_on` instead of a deprecated SQLAlchemy form, and backend tests now fail on SQLAlchemy deprecation warnings.
+
 ## [0.4.0] - 2026-12-12
 
 Phase 4: real-time layer.
@@ -73,7 +89,8 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Talal-88/dawri/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Talal-88/dawri/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Talal-88/dawri/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Talal-88/dawri/compare/v0.1.0...v0.2.0
