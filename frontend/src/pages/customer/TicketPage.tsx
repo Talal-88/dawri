@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
+import { useTicketAlerts } from '../../alerts/useTicketAlerts';
 import { ApiError } from '../../api/client';
 import {
   type Ticket,
@@ -59,12 +60,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 type Confirming = 'more_time' | 'leave' | null;
 
-export interface TicketPageProps {
-  /** Called with every live event, used by the alerts layer. */
-  onEvent?: (message: RealtimeMessage, ticket: Ticket | null) => void;
-}
-
-export function TicketPage({ onEvent }: TicketPageProps = {}) {
+export function TicketPage() {
   const { ticketId: rawId = '' } = useParams();
   const ticketId = Number(rawId);
   const navigate = useNavigate();
@@ -76,6 +72,16 @@ export function TicketPage({ onEvent }: TicketPageProps = {}) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [busy, setBusy] = useState(false);
+  const latest = useRef<Ticket | null>(null);
+
+  const calledTitle =
+    ticket?.status === 'called' ? `Your turn: ${ticket.counter_name ?? 'counter'}` : null;
+  const alerts = useTicketAlerts(calledTitle);
+  const { handleMessage: alertOn } = alerts;
+
+  useEffect(() => {
+    latest.current = ticket;
+  }, [ticket]);
 
   useEffect(() => {
     if (token === null) return undefined;
@@ -97,13 +103,14 @@ export function TicketPage({ onEvent }: TicketPageProps = {}) {
     (message: RealtimeMessage) => {
       if (message.type === 'ticket.updated') {
         const updated = message.data as Ticket;
+        // The ref is updated now: "ticket.called" arrives right after this message.
+        latest.current = updated;
         setTicket(updated);
-        onEvent?.(message, updated);
-      } else {
-        onEvent?.(message, null);
+        return;
       }
+      alertOn(ticketId, message, latest.current?.called_at ?? null);
     },
-    [onEvent],
+    [alertOn, ticketId],
   );
 
   const live = ticket !== null && isActive(ticket) && token !== null;
@@ -167,6 +174,20 @@ export function TicketPage({ onEvent }: TicketPageProps = {}) {
           {STATUS_LABELS[ticket.status]}
         </p>
       </Card>
+
+      {live && alerts.soundSupported && (
+        <Button
+          variant="secondary"
+          aria-pressed={alerts.soundOn}
+          onClick={() => void alerts.toggleSound()}
+        >
+          {alerts.soundOn ? 'Sound on' : 'Turn on sound alerts'}
+        </Button>
+      )}
+
+      {ticket.status === 'waiting' && alerts.lastAlert === 'near' && (
+        <Notice tone="warning">Almost your turn. Please stay close to the counters.</Notice>
+      )}
 
       {ticket.status === 'called' && (
         <div
