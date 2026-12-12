@@ -27,6 +27,7 @@ dist/
 coverage/
 *.tsbuildinfo
 playwright-report/
+e2e-media/
 test-results/
 
 # Editors and OS
