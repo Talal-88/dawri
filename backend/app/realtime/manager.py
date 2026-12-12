@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import time
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import AbstractAsyncContextManager
@@ -37,6 +38,7 @@ class Connection:
     branch_id: int
     ticket_id: int | None = None
     near_sent: bool = False
+    last_seen: float = field(default_factory=time.monotonic)
     extra: dict[str, Any] = field(default_factory=dict)
 
     async def send(self, event_type: str, data: Any) -> bool:
