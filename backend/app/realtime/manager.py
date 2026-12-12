@@ -17,14 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.logging import get_logger
 from app.db.models import Branch, Ticket
 from app.db.session import SessionFactory
-from app.realtime.events import BranchEvent
+from app.realtime.events import NEAR_POSITION, BranchEvent
 from app.repositories import tickets as tickets_repo
 from app.schemas.queue import DisplayEntry, DisplaySnapshot, TicketPublic
 from app.services import queue
 
 logger = get_logger(__name__)
 
-NEAR_POSITION = 3
 SEND_TIMEOUT_SECONDS = 5.0
 
 ConnectionKind = Literal["customer", "staff", "display"]

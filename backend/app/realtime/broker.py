@@ -90,6 +90,40 @@ class RecordingBroker:
 
 _broker: Broker = RedisBroker(redis_client)
 
+# Handlers run only on the worker that published the event (for example Web Push), so their
+# side effects happen once. They run in the background after the request.
+_local_listeners: list[EventHandler] = []
+_background: set[asyncio.Task[None]] = set()
+
+
+def add_local_listener(handler: EventHandler) -> None:
+    _local_listeners.append(handler)
+
+
+def remove_local_listener(handler: EventHandler) -> None:
+    if handler in _local_listeners:
+        _local_listeners.remove(handler)
+
+
+async def drain_local_listeners() -> None:
+    """Wait for background listener runs (used at shutdown and in tests)."""
+    while _background:
+        await asyncio.gather(*list(_background), return_exceptions=True)
+
+
+def _run_local_listeners(event: BranchEvent) -> None:
+    for handler in _local_listeners:
+        task = asyncio.create_task(_safe(handler, event))
+        _background.add(task)
+        task.add_done_callback(_background.discard)
+
+
+async def _safe(handler: EventHandler, event: BranchEvent) -> None:
+    try:
+        await handler(event)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("local_listener_failed", branch_id=event.branch_id, error=str(exc))
+
 
 def get_broker() -> Broker:
     return _broker
@@ -116,3 +150,4 @@ async def publish(
         await _broker.publish(event)
     except Exception as exc:  # noqa: BLE001
         logger.warning("realtime_publish_failed", branch_id=branch_id, error=str(exc))
+    _run_local_listeners(event)

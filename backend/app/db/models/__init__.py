@@ -2,6 +2,7 @@
 
 from app.db.models.branch import Branch, Counter, Service, counter_services
 from app.db.models.enums import ACTIVE_TICKET_STATUSES, BranchStatus, TicketStatus, UserRole
+from app.db.models.push import PushSubscription
 from app.db.models.ticket import AuditLog, DailyCounter, Ticket
 from app.db.models.user import StaffSession, User
 
@@ -12,6 +13,7 @@ __all__ = [
     "BranchStatus",
     "Counter",
     "DailyCounter",
+    "PushSubscription",
     "Service",
     "StaffSession",
     "Ticket",

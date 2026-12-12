@@ -6,7 +6,7 @@ a route handler only has to call one function.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.exc import IntegrityError
@@ -21,7 +21,13 @@ from app.repositories import branches as branches_repo
 from app.repositories import tickets as tickets_repo
 from app.schemas.queue import ServicePublic, TicketPublic
 from app.services import audit
-from app.services.eta import estimate_wait_minutes
+from app.services.eta import (
+    MAX_SAMPLE_MINUTES,
+    RECENT_DAYS,
+    RECENT_SAMPLES,
+    blended_minutes,
+    estimate_wait_minutes,
+)
 
 
 def utcnow() -> datetime:
@@ -50,6 +56,22 @@ def ticket_code(prefix: str, number: int) -> str:
     return f"{prefix}-{number:03d}"
 
 
+async def minutes_per_customer(
+    session: AsyncSession, services: Sequence[Service], now: datetime
+) -> dict[int, float]:
+    """Expected minutes per customer of each service, learned from recent service times."""
+    recent = await tickets_repo.recent_service_minutes(
+        session,
+        [s.id for s in services],
+        now - timedelta(days=RECENT_DAYS),
+        RECENT_SAMPLES,
+        MAX_SAMPLE_MINUTES,
+    )
+    return {
+        s.id: blended_minutes(s.default_service_min, *recent.get(s.id, (0.0, 0))) for s in services
+    }
+
+
 async def get_branch(session: AsyncSession, slug: str) -> Branch:
     branch = await branches_repo.get_by_slug(session, slug)
     if branch is None:
@@ -63,10 +85,10 @@ async def list_services(
     now = now or utcnow()
     branch = await get_branch(session, slug)
     day = service_day(branch, now)
+    active = [s for s in branch.services if s.is_active]
+    minutes = await minutes_per_customer(session, active, now)
     result = []
-    for service in branch.services:
-        if not service.is_active:
-            continue
+    for service in active:
         waiting = await tickets_repo.count_waiting(session, service.id, day)
         counters = await tickets_repo.count_open_counters(session, service.id)
         result.append(
@@ -77,9 +99,7 @@ async def list_services(
                 prefix=service.prefix,
                 is_open=is_service_open(branch, service, now),
                 waiting_count=waiting,
-                estimated_wait_min=estimate_wait_minutes(
-                    waiting, service.default_service_min, counters
-                ),
+                estimated_wait_min=estimate_wait_minutes(waiting, minutes[service.id], counters),
             )
         )
     return result
@@ -165,6 +185,7 @@ async def ticket_views(session: AsyncSession, tickets: Sequence[Ticket]) -> dict
     days = {t.service_day for t in tickets}
 
     services = await tickets_repo.services_by_id(session, service_ids)
+    minutes = await minutes_per_customer(session, list(services.values()), utcnow())
     branch_slugs = await tickets_repo.branch_slugs(session, {t.branch_id for t in tickets})
     positions = await tickets_repo.waiting_positions(
         session, [t.id for t in tickets if t.status == TicketStatus.WAITING]
@@ -185,7 +206,7 @@ async def ticket_views(session: AsyncSession, tickets: Sequence[Ticket]) -> dict
         people_ahead = position - 1 if position is not None else None
         eta = (
             estimate_wait_minutes(
-                people_ahead, service.default_service_min, open_counters.get(service.id, 0)
+                people_ahead, minutes[service.id], open_counters.get(service.id, 0)
             )
             if people_ahead is not None
             else None
