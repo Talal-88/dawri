@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
+Phase 10: polish and the first stable release. Customers join from a QR code and follow their ticket live, staff call and serve, a hall TV shows the calls, and admins manage branches and see analytics, in English and Arabic.
+
+### Added
+
+- Playwright end-to-end tests that run on every pull request against the Docker stack: a customer on a phone joins, staff call them, and the ticket page and the display board follow live; Arabic switches to right-to-left; admin analytics; staff pages need a login.
+- Media workflow that captures the README screenshots and a side-by-side demo GIF (staff screen and phone) from the seeded stack.
+- docs/SETUP.md: tools, Docker, local development, every setting, using a real phone, Web Push, tests and troubleshooting.
+
+### Changed
+
+- README rewritten for visitors: demo, screenshots, features, how it works, measured results, quick start and tests.
+
 ## [0.9.0] - 2026-12-12
 
 Phase 9: evaluation. The measured results are in docs/EVALUATION.md.
@@ -148,7 +162,8 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Talal-88/dawri/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Talal-88/dawri/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/Talal-88/dawri/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Talal-88/dawri/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Talal-88/dawri/compare/v0.6.0...v0.7.0
