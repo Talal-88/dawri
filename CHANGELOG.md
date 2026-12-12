@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
+Phase 9: evaluation. The measured results are in docs/EVALUATION.md.
+
+### Added
+
+- Queue simulator that replays realistic days through the production wait estimate and compares the naive and smart models. The smart model cuts the mean error by 11.5% when the admin's defaults are wrong and by 15.8% when a service slows down.
+- Locust load test, a WebSocket latency probe and a Lighthouse script for the customer ticket page.
+- Evaluation workflow that measures the concurrency proof, coverage, ETA accuracy, load, real-time latency and Lighthouse on a GitHub-hosted runner and uploads the raw results with the hardware.
+- CI checks for the simulator and the load tools.
+- docs/EVALUATION.md: 0 duplicate or skipped tickets in 10 runs of 20 staff over 1,000 tickets; 288 requests per second without errors at 750 users, saturating between 750 and 1,000 users with the default two workers; p95 real-time latency of 118 ms at 1,000 open sockets; backend coverage 90.9%; Lighthouse mobile Performance 100 and Accessibility 100.
+
 ## [0.8.0] - 2026-12-12
 
 Phase 8: smart ETA, analytics, Arabic and English, and Web Push.
@@ -136,7 +148,8 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Talal-88/dawri/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Talal-88/dawri/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Talal-88/dawri/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Talal-88/dawri/compare/v0.5.0...v0.6.0
