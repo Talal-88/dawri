@@ -4,6 +4,7 @@ import { AuthProvider } from './auth/AuthContext';
 import { RequireStaff } from './auth/RequireStaff';
 import { AppLayout } from './components/AppLayout';
 import { AdminPage } from './pages/admin/AdminPage';
+import { QrPosterPage } from './pages/admin/QrPosterPage';
 import { JoinPage } from './pages/customer/JoinPage';
 import { TicketPage } from './pages/customer/TicketPage';
 import { DisplayPage } from './pages/display/DisplayPage';
@@ -35,11 +36,26 @@ export const routes: RouteObject[] = [
               </RequireStaff>
             ),
           },
-          { path: 'admin', element: <AdminPage /> },
+          {
+            path: 'admin',
+            element: (
+              <RequireStaff roles={['admin']}>
+                <AdminPage />
+              </RequireStaff>
+            ),
+          },
           { path: '*', element: <NotFoundPage /> },
         ],
       },
       { path: 'display/:slug', element: <DisplayPage /> },
+      {
+        path: 'admin/poster/:branchId',
+        element: (
+          <RequireStaff roles={['admin']}>
+            <QrPosterPage />
+          </RequireStaff>
+        ),
+      },
     ],
   },
 ];

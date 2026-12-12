@@ -1,4 +1,9 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+} from 'react';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
@@ -57,5 +62,38 @@ export function Spinner({ label = 'Loading' }: { label?: string }) {
       <span className="size-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600" />
       <span>{label}...</span>
     </div>
+  );
+}
+
+const INPUT_STYLE =
+  'min-h-11 w-full rounded-xl bg-white px-3 ring-1 ring-slate-300 focus:ring-2 focus:ring-brand-600 disabled:bg-slate-100';
+
+interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
+  label: string;
+  hint?: string;
+}
+
+export function TextField({ label, hint, className = '', ...props }: TextFieldProps) {
+  return (
+    <label className={`flex flex-col gap-1 text-sm font-medium ${className}`}>
+      {label}
+      <input className={INPUT_STYLE} {...props} />
+      {hint && <span className="text-xs font-normal text-slate-500">{hint}</span>}
+    </label>
+  );
+}
+
+interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  label: string;
+}
+
+export function SelectField({ label, className = '', children, ...props }: SelectFieldProps) {
+  return (
+    <label className={`flex flex-col gap-1 text-sm font-medium ${className}`}>
+      {label}
+      <select className={INPUT_STYLE} {...props}>
+        {children}
+      </select>
+    </label>
   );
 }
