@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
+Phase 8: smart ETA, analytics, Arabic and English, and Web Push.
+
+### Added
+
+- Estimated wait learns from the last 20 real service times of each service (14 days, each capped at 60 minutes), blended with the admin's default so new services start sensibly.
+- Admin analytics: totals, average and 90th percentile wait, average service time, tickets per day, busy hours by weekday and hour in the branch's time zone, per service and per staff member.
+- Daily CSV report, one row per ticket, readable in Excel with Arabic names and safe against formula injection.
+- Web Push: customers can get "almost your turn" and "your turn" notifications with the page closed, in their language. Push endpoints are limited to known push services. A script creates the VAPID keys.
+- Arabic and English for the customer pages, home and not-found pages, with right-to-left layout, Arabic plural forms and a language switch remembered on the device. The display board shows both languages together.
+- Analytics tab in the admin panel with a date range, charts, tables and the CSV download.
+
+### Changed
+
+- The admin panel loads only when opened, so customers' phones do not download the chart library.
+
 ## [0.7.0] - 2026-12-12
 
 Phase 7: admin panel and QR codes.
@@ -119,7 +136,8 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Talal-88/dawri/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Talal-88/dawri/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Talal-88/dawri/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Talal-88/dawri/compare/v0.4.0...v0.5.0
