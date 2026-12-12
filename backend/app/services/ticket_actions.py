@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError, ConflictError, NotFoundError, UnauthorizedError
 from app.core.security import ticket_token_matches
 from app.db.models import Branch, StaffSession, Ticket, TicketStatus
+from app.realtime import broker
+from app.realtime.events import CalledInfo
 from app.repositories import branches as branches_repo
 from app.repositories import tickets as tickets_repo
 from app.services import audit
@@ -81,6 +83,7 @@ async def recall(
             ticket.status = TicketStatus.EXPIRED
             _log(session, staff_session, "expire", ticket)
             await session.commit()
+            await broker.publish(ticket.branch_id, [ticket.service_id], "expire")
             raise ConflictError("The hold time for this ticket has passed.", code="ticket_expired")
     _require_status(ticket, [TicketStatus.CALLED, TicketStatus.NO_SHOW], "recall")
     ticket.status = TicketStatus.CALLED
@@ -91,6 +94,13 @@ async def recall(
     ticket.recall_count += 1
     _log(session, staff_session, "recall", ticket, recall_count=ticket.recall_count)
     await session.commit()
+    called = CalledInfo(
+        ticket_id=ticket.id,
+        code=ticket.code,
+        counter_name=staff_session.counter.name,
+        service_id=ticket.service_id,
+    )
+    await broker.publish(ticket.branch_id, [ticket.service_id], "recall", called)
     return ticket
 
 
@@ -103,6 +113,7 @@ async def serve(
     ticket.served_at = now or utcnow()
     _log(session, staff_session, "serve", ticket)
     await session.commit()
+    await broker.publish(ticket.branch_id, [ticket.service_id], "serve")
     return ticket
 
 
@@ -115,6 +126,7 @@ async def complete(
     ticket.finished_at = now or utcnow()
     _log(session, staff_session, "complete", ticket)
     await session.commit()
+    await broker.publish(ticket.branch_id, [ticket.service_id], "complete")
     return ticket
 
 
@@ -128,6 +140,7 @@ async def no_show(
     ticket.finished_at = now or utcnow()
     _log(session, staff_session, "no_show", ticket)
     await session.commit()
+    await broker.publish(ticket.branch_id, [ticket.service_id], "no_show")
     return ticket
 
 
@@ -184,6 +197,7 @@ async def transfer(
         new_code=new_ticket.code,
     )
     await session.commit()
+    await broker.publish(ticket.branch_id, [ticket.service_id, target.id], "transfer")
     return new_ticket
 
 
@@ -215,6 +229,7 @@ async def leave(
         session, "customer_left", actor_user_id=None, branch_id=ticket.branch_id, ticket=ticket
     )
     await session.commit()
+    await broker.publish(ticket.branch_id, [ticket.service_id], "leave")
     return ticket
 
 
@@ -236,4 +251,5 @@ async def more_time(session: AsyncSession, ticket_id: int, token: str | None) ->
         session, "customer_more_time", actor_user_id=None, branch_id=ticket.branch_id, ticket=ticket
     )
     await session.commit()
+    await broker.publish(ticket.branch_id, [ticket.service_id], "more_time")
     return ticket

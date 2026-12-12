@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.security import generate_ticket_token, hash_ticket_token
 from app.db.models import Branch, BranchStatus, Service, StaffSession, Ticket, TicketStatus, User
+from app.realtime import broker
+from app.realtime.events import CalledInfo
 from app.repositories import branches as branches_repo
 from app.repositories import tickets as tickets_repo
 from app.schemas.queue import ServicePublic, TicketPublic
@@ -142,6 +144,7 @@ async def join(
         raise ConflictError(
             "You already have an active ticket in this branch.", code="active_ticket_exists"
         ) from exc
+    await broker.publish(branch.id, [service.id], "join")
     return JoinResult(ticket=ticket, token=token)
 
 
@@ -256,4 +259,18 @@ async def call_next(
             counter=counter.name,
         )
     await session.commit()
+
+    changed = {t.service_id for t in (current, ticket) if t is not None}
+    if changed:
+        called = (
+            CalledInfo(
+                ticket_id=ticket.id,
+                code=ticket.code,
+                counter_name=counter.name,
+                service_id=ticket.service_id,
+            )
+            if ticket is not None
+            else None
+        )
+        await broker.publish(branch.id, changed, "call_next", called)
     return ticket
