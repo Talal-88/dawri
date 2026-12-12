@@ -17,6 +17,7 @@ from app.db.models import Branch, BranchStatus, Service, StaffSession, Ticket, T
 from app.repositories import branches as branches_repo
 from app.repositories import tickets as tickets_repo
 from app.schemas.queue import ServicePublic, TicketPublic
+from app.services import audit
 from app.services.eta import estimate_wait_minutes
 
 
@@ -212,6 +213,9 @@ async def call_next(
     if current is not None:
         current.status = TicketStatus.SERVED
         current.finished_at = now
+        audit.record(
+            session, "complete", actor_user_id=user.id, branch_id=branch.id, ticket=current
+        )
 
     await tickets_repo.expire_no_shows(session, branch.id, now, branch.no_show_hold_min)
 
@@ -222,5 +226,13 @@ async def call_next(
         ticket.counter_id = counter.id
         ticket.called_by = user.id
         ticket.called_at = now
+        audit.record(
+            session,
+            "call_next",
+            actor_user_id=user.id,
+            branch_id=branch.id,
+            ticket=ticket,
+            counter=counter.name,
+        )
     await session.commit()
     return ticket

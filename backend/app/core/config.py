@@ -36,6 +36,10 @@ class Settings(BaseSettings):
 
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
+    # Joins allowed per client IP address per window (protects the queue from spam).
+    join_rate_limit: int = 10
+    join_rate_window_seconds: int = 60
+
     # Passwords for the demo accounts created by scripts/seed.py (development only).
     seed_admin_password: str = Field(default="DawriAdmin-2026", min_length=8)
     seed_staff_password: str = Field(default="DawriStaff-2026", min_length=8)
