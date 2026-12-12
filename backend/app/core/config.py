@@ -36,6 +36,9 @@ class Settings(BaseSettings):
 
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
+    # Public address of the web app, used in QR codes (for example https://queue.example.com).
+    public_app_url: str = "http://localhost:8080"
+
     # Joins allowed per client IP address per window (protects the queue from spam).
     join_rate_limit: int = 10
     join_rate_window_seconds: int = 60

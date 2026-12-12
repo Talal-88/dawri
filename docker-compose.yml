@@ -45,6 +45,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-DawriAdmin-2026}
       SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD:-DawriStaff-2026}

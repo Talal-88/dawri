@@ -1,7 +1,6 @@
 """In-memory stand-ins for external services used in tests."""
 
 import asyncio
-import time
 from typing import Any
 
 from fastapi import WebSocketDisconnect
@@ -15,7 +14,7 @@ class FakeRedis:
         self.values: dict[str, int] = {}
         self.expires_at: dict[str, float] = {}
         self.broken = broken
-        self.now = time.monotonic()
+        self.now = 0.0  # a float clock starting at 0 keeps whole-second TTLs exact
 
     def _check(self) -> None:
         if self.broken:
