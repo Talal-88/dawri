@@ -50,7 +50,7 @@ Every error uses the same body:
 |---|---|---|
 | GET | `/branches/{slug}` | Branch details and status |
 | GET | `/branches/{slug}/services` | Services that accept tickets now |
-| POST | `/branches/{slug}/tickets` | Join a queue, returns the ticket and its token |
+| POST | `/branches/{slug}/tickets` | Join a queue, returns the ticket and its token. Send the previous `X-Ticket-Token` (if any) so the device keeps its identity. Rate limited per IP (429 with `Retry-After`) |
 | GET | `/tickets/{id}` | Ticket status, position and estimated wait |
 | POST | `/tickets/{id}/more-time` | Move back a few positions, once per ticket |
 | DELETE | `/tickets/{id}` | Leave the queue |
@@ -67,14 +67,29 @@ Every error uses the same body:
 | Method | Path | Description |
 |---|---|---|
 | POST | `/staff/sessions` | Start working at a counter |
+| GET | `/staff/sessions/current` | The counter the staff member works at |
 | DELETE | `/staff/sessions/current` | Stop working at the counter |
-| GET | `/staff/queue` | Waiting tickets for the counter's services |
-| POST | `/staff/call-next` | Call the next ticket |
+| GET | `/staff/queue` | Current ticket and waiting tickets for the counter's services |
+| POST | `/staff/call-next` | Call the next ticket (completes a ticket still being served; refuses while a called ticket is not served yet) |
 | POST | `/staff/tickets/{id}/recall` | Call the same ticket again |
 | POST | `/staff/tickets/{id}/serve` | Customer arrived, start serving |
 | POST | `/staff/tickets/{id}/complete` | Service finished |
 | POST | `/staff/tickets/{id}/no-show` | Customer did not come |
-| POST | `/staff/tickets/{id}/transfer` | Move the ticket to another service |
+| POST | `/staff/tickets/{id}/transfer` | Move the ticket to another service, keeping its place in line (returns the new ticket) |
+
+Staff ticket endpoints need an open counter session (`409 no_active_session` otherwise). An action that does not fit the ticket's status returns `409 invalid_ticket_status`.
+
+### Ticket rules
+
+| Rule | Behaviour |
+|---|---|
+| Numbering | `A-001`, `A-002`, ... per service, restarting each day in the branch's time zone |
+| Order | By `priority_at` (join time), then id |
+| More time | Once per waiting ticket: moves it behind the next 3 waiting tickets |
+| No-show | Held for the branch's `no_show_hold_min`; can be recalled during the hold, then expires |
+| Transfer | Old ticket becomes `transferred`, a new waiting ticket keeps the original `priority_at` |
+| One per device | A device (token) holds at most one active ticket per branch (`409 active_ticket_exists`) |
+| Audit | Every staff action and customer leave or more-time writes an `audit_logs` row |
 
 ### Admin (JWT, role admin)
 

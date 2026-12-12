@@ -14,6 +14,7 @@ from app.core.security import ticket_token_matches
 from app.db.models import Branch, StaffSession, Ticket, TicketStatus
 from app.repositories import branches as branches_repo
 from app.repositories import tickets as tickets_repo
+from app.services import audit
 from app.services.queue import service_day, ticket_code, utcnow
 
 MORE_TIME_POSITIONS = 3
@@ -24,6 +25,24 @@ async def _lock_ticket(session: AsyncSession, ticket_id: int) -> Ticket:
     if ticket is None:
         raise NotFoundError(f"Ticket {ticket_id} does not exist.", code="ticket_not_found")
     return ticket
+
+
+def _log(
+    session: AsyncSession,
+    staff_session: StaffSession,
+    action: str,
+    ticket: Ticket,
+    **payload: object,
+) -> None:
+    audit.record(
+        session,
+        action,
+        actor_user_id=staff_session.user_id,
+        branch_id=ticket.branch_id,
+        ticket=ticket,
+        counter=staff_session.counter.name,
+        **payload,
+    )
 
 
 def _require_status(ticket: Ticket, allowed: Iterable[TicketStatus], action: str) -> None:
@@ -60,6 +79,7 @@ async def recall(
         held_until = (ticket.finished_at or now) + timedelta(minutes=branch.no_show_hold_min)
         if now > held_until:
             ticket.status = TicketStatus.EXPIRED
+            _log(session, staff_session, "expire", ticket)
             await session.commit()
             raise ConflictError("The hold time for this ticket has passed.", code="ticket_expired")
     _require_status(ticket, [TicketStatus.CALLED, TicketStatus.NO_SHOW], "recall")
@@ -69,6 +89,7 @@ async def recall(
     ticket.called_at = now
     ticket.finished_at = None
     ticket.recall_count += 1
+    _log(session, staff_session, "recall", ticket, recall_count=ticket.recall_count)
     await session.commit()
     return ticket
 
@@ -80,6 +101,7 @@ async def serve(
     _require_status(ticket, [TicketStatus.CALLED], "serve")
     ticket.status = TicketStatus.SERVING
     ticket.served_at = now or utcnow()
+    _log(session, staff_session, "serve", ticket)
     await session.commit()
     return ticket
 
@@ -91,6 +113,7 @@ async def complete(
     _require_status(ticket, [TicketStatus.SERVING], "complete")
     ticket.status = TicketStatus.SERVED
     ticket.finished_at = now or utcnow()
+    _log(session, staff_session, "complete", ticket)
     await session.commit()
     return ticket
 
@@ -103,6 +126,7 @@ async def no_show(
     _require_status(ticket, [TicketStatus.CALLED], "mark as no-show")
     ticket.status = TicketStatus.NO_SHOW
     ticket.finished_at = now or utcnow()
+    _log(session, staff_session, "no_show", ticket)
     await session.commit()
     return ticket
 
@@ -150,6 +174,15 @@ async def transfer(
         transferred_from_id=ticket.id,
     )
     session.add(new_ticket)
+    await session.flush()
+    _log(
+        session,
+        staff_session,
+        "transfer",
+        ticket,
+        to_service=target.prefix,
+        new_code=new_ticket.code,
+    )
     await session.commit()
     return new_ticket
 
@@ -178,6 +211,9 @@ async def leave(
     )
     ticket.status = TicketStatus.LEFT
     ticket.finished_at = now or utcnow()
+    audit.record(
+        session, "customer_left", actor_user_id=None, branch_id=ticket.branch_id, ticket=ticket
+    )
     await session.commit()
     return ticket
 
@@ -196,5 +232,8 @@ async def more_time(session: AsyncSession, ticket_id: int, token: str | None) ->
     # Go just after the ticket that is N places behind (or the last one if fewer are waiting).
     ticket.priority_at = behind[-1].priority_at + timedelta(microseconds=1)
     ticket.more_time_used = True
+    audit.record(
+        session, "customer_more_time", actor_user_id=None, branch_id=ticket.branch_id, ticket=ticket
+    )
     await session.commit()
     return ticket

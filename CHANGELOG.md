@@ -39,6 +39,6 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/V0ID-8/dawri/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/V0ID-8/dawri/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/V0ID-8/dawri/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Talal-88/dawri/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Talal-88/dawri/releases/tag/v0.1.0

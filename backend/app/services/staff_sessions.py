@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.db.models import StaffSession, User, UserRole
 from app.repositories import branches as branches_repo
+from app.services import audit
 from app.services.queue import utcnow
 
 
@@ -28,6 +29,13 @@ async def start(session: AsyncSession, user: User, counter_id: int) -> StaffSess
 
     staff_session = StaffSession(user_id=user.id, counter_id=counter.id, counter=counter)
     session.add(staff_session)
+    audit.record(
+        session,
+        "session_start",
+        actor_user_id=user.id,
+        branch_id=counter.branch_id,
+        counter=counter.name,
+    )
     await session.commit()
     return staff_session
 
@@ -42,4 +50,11 @@ async def require_open(session: AsyncSession, user: User) -> StaffSession:
 async def end(session: AsyncSession, user: User) -> None:
     staff_session = await require_open(session, user)
     staff_session.ended_at = utcnow()
+    audit.record(
+        session,
+        "session_end",
+        actor_user_id=user.id,
+        branch_id=staff_session.counter.branch_id,
+        counter=staff_session.counter.name,
+    )
     await session.commit()

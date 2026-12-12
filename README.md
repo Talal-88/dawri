@@ -1,6 +1,6 @@
 # Dawri
 
-[![CI](https://github.com/V0ID-8/dawri/actions/workflows/ci.yml/badge.svg)](https://github.com/V0ID-8/dawri/actions/workflows/ci.yml)
+[![CI](https://github.com/Talal-88/dawri/actions/workflows/ci.yml/badge.svg)](https://github.com/Talal-88/dawri/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Dawri (Arabic for "my turn") is a web-based virtual queue management system for banks, clinics, telecom shops and government service centres.
@@ -22,7 +22,7 @@ This project is under active development.
 ## Quick start with Docker (PowerShell)
 
 ```powershell
-git clone https://github.com/V0ID-8/dawri.git
+git clone https://github.com/Talal-88/dawri.git
 cd dawri
 Copy-Item .env.example .env
 docker compose up --build -d

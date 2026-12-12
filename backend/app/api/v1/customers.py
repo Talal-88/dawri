@@ -1,8 +1,8 @@
 """Customer endpoints: no account, ownership proven by the ticket token."""
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
-from app.api.deps import SessionDep, TicketToken
+from app.api.deps import SessionDep, TicketToken, limit_joins
 from app.schemas.errors import ErrorResponse, ResponsesDoc
 from app.schemas.queue import BranchPublic, JoinRequest, JoinResponse, ServicePublic, TicketPublic
 from app.services import queue, ticket_actions
@@ -32,10 +32,12 @@ async def list_services(slug: str, session: SessionDep) -> list[ServicePublic]:
     response_model=JoinResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Join a queue",
+    dependencies=[Depends(limit_joins)],
     responses={
         400: {"model": ErrorResponse, "description": "Branch or service not taking tickets"},
         404: {"model": ErrorResponse, "description": "Branch or service not found"},
         409: {"model": ErrorResponse, "description": "This device already has an active ticket"},
+        429: {"model": ErrorResponse, "description": "Too many joins from this address"},
     },
 )
 async def join_queue(

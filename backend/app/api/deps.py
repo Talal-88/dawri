@@ -3,11 +3,15 @@
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import ForbiddenError, UnauthorizedError
+from app.core import rate_limit
+from app.core.config import get_settings
+from app.core.errors import ForbiddenError, RateLimitedError, UnauthorizedError
+from app.core.redis import get_redis
 from app.core.security import InvalidTokenError, decode_access_token
 from app.db.models import StaffSession, User, UserRole
 from app.db.session import get_session
@@ -69,3 +73,20 @@ TicketToken = Annotated[
         description="Token returned when the ticket was created (stored on the device)",
     ),
 ]
+
+
+async def limit_joins(request: Request, redis: Annotated[Redis, Depends(get_redis)]) -> None:
+    """Allow a limited number of joins per client IP address per window."""
+    settings = get_settings()
+    client_ip = request.client.host if request.client else "unknown"
+    result = await rate_limit.hit(
+        redis,
+        f"rate:join:{client_ip}",
+        settings.join_rate_limit,
+        settings.join_rate_window_seconds,
+    )
+    if not result.allowed:
+        raise RateLimitedError(
+            "Too many tickets requested. Please wait a moment and try again.",
+            headers={"Retry-After": str(result.retry_after)},
+        )
