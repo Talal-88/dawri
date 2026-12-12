@@ -16,6 +16,7 @@ import type { TFunction } from '../../i18n';
 import { errorMessage } from '../../i18n/errors';
 import { useTranslation } from '../../i18n/useTranslation';
 import { formatWait } from '../../lib/format';
+import { usePush } from '../../push/usePush';
 import { findByTicket, saveTicket } from '../../lib/ticketStore';
 import type { ConnectionState, RealtimeMessage } from '../../realtime/socket';
 import { useRealtime } from '../../realtime/useRealtime';
@@ -108,6 +109,8 @@ export function TicketPage() {
   );
 
   const live = ticket !== null && isActive(ticket) && token !== null;
+  const pushable = live && (ticket.status === 'waiting' || ticket.status === 'called');
+  const push = usePush(ticketId, token, pushable, lang);
   const socketPath = live ? `/ws/tickets/${ticketId}?token=${encodeURIComponent(token)}` : null;
   const connection = useRealtime(socketPath, handleMessage);
 
@@ -185,6 +188,23 @@ export function TicketPage() {
           {alerts.soundOn ? t('ticket.soundOn') : t('ticket.soundOff')}
         </Button>
       )}
+
+      {push.state !== 'hidden' && push.state !== 'denied' && (
+        <Button
+          variant="secondary"
+          aria-pressed={push.state === 'on'}
+          disabled={push.state === 'busy'}
+          onClick={() => void push.toggle()}
+        >
+          {push.state === 'on'
+            ? t('ticket.pushOn')
+            : push.state === 'busy'
+              ? t('ticket.pushBusy')
+              : t('ticket.pushOff')}
+        </Button>
+      )}
+      {push.state === 'denied' && <Notice>{t('ticket.pushDenied')}</Notice>}
+      {push.state === 'error' && <Notice tone="error">{t('ticket.pushError')}</Notice>}
 
       {ticket.status === 'waiting' && alerts.lastAlert === 'near' && (
         <Notice tone="warning">{t('ticket.near')}</Notice>

@@ -3,7 +3,7 @@ import { Outlet, type RouteObject } from 'react-router';
 import { AuthProvider } from './auth/AuthContext';
 import { RequireStaff } from './auth/RequireStaff';
 import { AppLayout } from './components/AppLayout';
-import { AdminPage } from './pages/admin/AdminPage';
+import { LazyAdminPage } from './pages/admin/LazyAdminPage';
 import { QrPosterPage } from './pages/admin/QrPosterPage';
 import { JoinPage } from './pages/customer/JoinPage';
 import { TicketPage } from './pages/customer/TicketPage';
@@ -40,7 +40,7 @@ export const routes: RouteObject[] = [
             path: 'admin',
             element: (
               <RequireStaff roles={['admin']}>
-                <AdminPage />
+                <LazyAdminPage />
               </RequireStaff>
             ),
           },

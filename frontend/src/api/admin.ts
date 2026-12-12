@@ -88,7 +88,58 @@ export interface AuditQuery {
   limit?: number;
 }
 
+export interface ServiceStats {
+  service_id: number;
+  name_en: string;
+  prefix: string;
+  total: number;
+  served: number;
+  avg_wait_min: number | null;
+  avg_service_min: number | null;
+}
+
+export interface AnalyticsSummary {
+  branch_id: number;
+  date_from: string;
+  date_to: string;
+  total: number;
+  served: number;
+  no_show: number;
+  left: number;
+  transferred: number;
+  avg_wait_min: number | null;
+  p90_wait_min: number | null;
+  avg_service_min: number | null;
+  by_service: ServiceStats[];
+  by_day: { day: string; total: number; served: number }[];
+}
+
+export interface Heatmap {
+  cells: { weekday: number; hour: number; count: number }[];
+}
+
+export interface StaffStats {
+  user_id: number;
+  full_name: string;
+  called: number;
+  served: number;
+  no_show: number;
+  avg_service_min: number | null;
+}
+
+export interface DateRange {
+  from?: string;
+  to?: string;
+}
+
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api/v1';
+
+function rangeQuery(branchId: number, range: DateRange): string {
+  const params = new URLSearchParams({ branch_id: String(branchId) });
+  if (range.from) params.set('from', range.from);
+  if (range.to) params.set('to', range.to);
+  return params.toString();
+}
 
 export function createAdminApi(token: string, onUnauthorized: () => void) {
   const headers = bearer(token);
@@ -103,6 +154,19 @@ export function createAdminApi(token: string, onUnauthorized: () => void) {
   }
   const send = <T>(method: string, path: string, body: unknown) =>
     call<T>(path, { method, body: JSON.stringify(body) });
+
+  /** Files (QR codes, CSV) need the auth header, so they are fetched as blobs. */
+  async function download(path: string): Promise<Blob> {
+    const response = await fetch(`${API_BASE}${path}`, { headers });
+    if (response.status === 401) onUnauthorized();
+    if (!response.ok) {
+      throw new ApiError(response.status, {
+        code: 'download_failed',
+        message: 'Could not download the file.',
+      });
+    }
+    return response.blob();
+  }
 
   return {
     branches: () => call<BranchAdmin[]>('/admin/branches'),
@@ -140,20 +204,18 @@ export function createAdminApi(token: string, onUnauthorized: () => void) {
       return call<AuditPage>(`/admin/audit-logs?${params.toString()}`);
     },
 
+    analytics: (branchId: number, range: DateRange) =>
+      call<AnalyticsSummary>(`/admin/analytics/summary?${rangeQuery(branchId, range)}`),
+    heatmap: (branchId: number, range: DateRange) =>
+      call<Heatmap>(`/admin/analytics/heatmap?${rangeQuery(branchId, range)}`),
+    staffStats: (branchId: number, range: DateRange) =>
+      call<StaffStats[]>(`/admin/analytics/staff?${rangeQuery(branchId, range)}`),
+    dailyCsv: (branchId: number, day: string) =>
+      download(`/admin/reports/daily.csv?branch_id=${branchId}&day=${day}`),
+
     /** The QR image needs the auth header, so it is fetched as a blob for an object URL. */
-    qrBlob: async (branchId: number, format: 'png' | 'svg' = 'png'): Promise<Blob> => {
-      const response = await fetch(`${API_BASE}/admin/branches/${branchId}/qr.${format}`, {
-        headers,
-      });
-      if (response.status === 401) onUnauthorized();
-      if (!response.ok) {
-        throw new ApiError(response.status, {
-          code: 'qr_failed',
-          message: 'Could not load the QR code.',
-        });
-      }
-      return response.blob();
-    },
+    qrBlob: (branchId: number, format: 'png' | 'svg' = 'png') =>
+      download(`/admin/branches/${branchId}/qr.${format}`),
   };
 }
 

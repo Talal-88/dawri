@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   AuditEntry,
@@ -238,6 +238,11 @@ function renderAdmin(path = '/admin') {
   render(<RouterProvider router={router} />);
   return router;
 }
+
+// The admin panel is lazy-loaded: import it once up front so tests do not wait for the bundle.
+beforeAll(async () => {
+  await import('../src/pages/admin/AdminPage');
+});
 
 beforeEach(() => {
   sessionStorage.clear();
