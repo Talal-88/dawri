@@ -151,6 +151,10 @@ sequenceDiagram
 
 When a customer joins, the server creates a random ticket token and returns it once. The browser stores it in `localStorage`. The database keeps only a SHA-256 hash of it. The token proves ownership of the ticket for reading, leaving and asking for more time. See [ADR 0003](adr/0003-anonymous-ticket-tokens.md).
 
+
+On the device the frontend keeps `{ticketId, token, branchSlug}` in `localStorage` (one entry per branch, dropped after a day), so a refresh or a new tab keeps the ticket. When joining it sends the previous token, so the backend recognises the device and enforces one active ticket per branch. A transferred ticket keeps the same token, so the new ticket opens on the same phone.
+
+Customer alerts follow browser rules: sound plays only after the customer taps "Turn on sound alerts" (autoplay policy), the chime is generated with the Web Audio API so no audio files are shipped, vibration uses `navigator.vibrate` where available, and the tab title changes when the ticket is called. Each alert fires once per tab session, even though the server sends "near" again to every new connection.
 ## 7. Security
 
 - Staff and admin passwords are hashed with Argon2id.
