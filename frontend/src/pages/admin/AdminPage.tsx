@@ -103,7 +103,7 @@ export function AdminPage() {
         <>
           <nav
             aria-label="Admin sections"
-            className="flex gap-1 overflow-x-auto border-b border-slate-200"
+            className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200"
           >
             {TABS.map((t) => (
               <button

@@ -78,7 +78,7 @@ export function ServicesTab({ branchId }: { branchId: number }) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
       <Card>
         <h2 className="text-lg font-semibold">Services</h2>
         {services === null ? (
@@ -86,56 +86,58 @@ export function ServicesTab({ branchId }: { branchId: number }) {
         ) : services.length === 0 ? (
           <p className="mt-2 text-slate-500">No services yet. Add the first one.</p>
         ) : (
-          <table className="mt-3 w-full text-left text-sm">
-            <thead className="text-slate-500">
-              <tr>
-                <th className="py-2">Letter</th>
-                <th>Name</th>
-                <th>Hours</th>
-                <th>Min/customer</th>
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {services.map((service) => (
-                <tr key={service.id} className={service.is_active ? '' : 'text-slate-400'}>
-                  <td className="py-2 font-mono font-bold">{service.prefix}</td>
-                  <td>
-                    {service.name_en}
-                    <span lang="ar" dir="rtl" className="block text-xs text-slate-500">
-                      {service.name_ar}
-                    </span>
-                  </td>
-                  <td>{hours(service)}</td>
-                  <td>{service.default_service_min}</td>
-                  <td className="space-x-2 text-right whitespace-nowrap">
-                    <button
-                      type="button"
-                      className="text-brand-700 underline"
-                      onClick={() => edit(service)}
-                      aria-label={`Edit ${service.name_en}`}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="text-slate-600 underline"
-                      disabled={busy}
-                      onClick={() =>
-                        void save(() =>
-                          api.updateService(service.id, { is_active: !service.is_active }),
-                        )
-                      }
-                    >
-                      {service.is_active ? 'Deactivate' : 'Activate'}
-                    </button>
-                  </td>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[32rem] text-left text-sm [&_td]:pr-3 [&_th]:pr-3">
+              <thead className="text-slate-500">
+                <tr>
+                  <th className="py-2">Letter</th>
+                  <th>Name</th>
+                  <th>Hours</th>
+                  <th>Min/customer</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {services.map((service) => (
+                  <tr key={service.id} className={service.is_active ? '' : 'text-slate-400'}>
+                    <td className="py-2 font-mono font-bold">{service.prefix}</td>
+                    <td>
+                      {service.name_en}
+                      <span lang="ar" dir="rtl" className="block text-xs text-slate-500">
+                        {service.name_ar}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap">{hours(service)}</td>
+                    <td>{service.default_service_min}</td>
+                    <td className="space-x-2 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        className="text-brand-700 underline"
+                        onClick={() => edit(service)}
+                        aria-label={`Edit ${service.name_en}`}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="text-slate-600 underline"
+                        disabled={busy}
+                        onClick={() =>
+                          void save(() =>
+                            api.updateService(service.id, { is_active: !service.is_active }),
+                          )
+                        }
+                      >
+                        {service.is_active ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
 

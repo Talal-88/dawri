@@ -68,7 +68,7 @@ export function StaffTab({ branchId }: { branchId: number }) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
       <Card>
         <h2 className="text-lg font-semibold">Staff of this branch</h2>
         {notice && (
