@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
+Phase 6: staff dashboard and display board.
+
+### Added
+
+- Staff login page; the token is kept for the browser session and an expired or revoked token sends the user back to login. Redirects after login stay inside the app.
+- `GET /staff/branch`: the branch's services and counters, with who works at each counter.
+- Missed customers in `GET /staff/queue`: no-shows of the counter that can still be recalled, with the hold time.
+- Staff dashboard: choose a free counter, call next, serve, complete, recall, no-show, transfer, recall missed customers with a countdown, a live waiting list that reloads once per burst of events, and keyboard shortcuts (N, S, C, R, X).
+- Display board for a hall TV: the latest call large, recent calls, a clock in the branch's time zone, and a chime and highlight for each new call. One click starts it, because browsers require a gesture for sound and full screen.
+
 ## [0.5.0] - 2026-12-12
 
 Phase 5: customer app.
@@ -89,7 +101,8 @@ Phase 1: project setup.
 - Multi-stage Dockerfiles, an nginx configuration that proxies the API and WebSockets, and a Docker Compose stack with PostgreSQL 16 and Redis 7.
 - GitHub Actions CI: lint, type checks, tests, Docker build and a smoke test of the full stack.
 
-[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Talal-88/dawri/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Talal-88/dawri/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Talal-88/dawri/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Talal-88/dawri/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Talal-88/dawri/compare/v0.2.0...v0.3.0
