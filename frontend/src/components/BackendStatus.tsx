@@ -1,14 +1,16 @@
 import { useBackendStatus } from '../hooks/useBackendStatus';
+import { useTranslation } from '../i18n/useTranslation';
 
 export function BackendStatus() {
   const status = useBackendStatus();
+  const { t } = useTranslation();
 
   const label =
     status.state === 'loading'
-      ? 'Checking server...'
+      ? t('home.checking')
       : status.state === 'online'
-        ? `Server online (v${status.version})`
-        : 'Server offline';
+        ? t('home.online', { version: status.version })
+        : t('home.serverOffline');
 
   const dot =
     status.state === 'online'

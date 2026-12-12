@@ -5,11 +5,26 @@ import { playChime, unlockSound } from '../../alerts/sound';
 import { ApiError } from '../../api/client';
 import { getBranch } from '../../api/customer';
 import { type DisplayCalled, type DisplayEntry, getDisplay } from '../../api/display';
+import { fixedT } from '../../i18n';
 import type { RealtimeMessage } from '../../realtime/socket';
 import { useRealtime } from '../../realtime/useRealtime';
 import { addCall } from './board';
 
 const HIGHLIGHT_MS = 10_000;
+const en = fixedT('en');
+const ar = fixedT('ar');
+
+/** The hall serves everyone, so the board shows English and Arabic together. */
+function Both({ k, className = '' }: { k: string; className?: string }) {
+  return (
+    <span className={`flex flex-wrap items-baseline justify-center gap-x-4 ${className}`}>
+      <span lang="en">{en(k)}</span>
+      <span lang="ar" dir="rtl">
+        {ar(k)}
+      </span>
+    </span>
+  );
+}
 
 function useClock(timezone: string | null): string {
   const [now, setNow] = useState(() => new Date());
@@ -50,9 +65,7 @@ export function DisplayPage() {
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setError(
-          err instanceof ApiError && err.status === 404
-            ? 'Branch not found. Check the display link.'
-            : 'Cannot reach the server. Retrying when the connection is back.',
+          err instanceof ApiError && err.status === 404 ? 'display.notFound' : 'display.offline',
         );
       });
     return () => controller.abort();
@@ -93,23 +106,27 @@ export function DisplayPage() {
   const [latest, ...recent] = rows;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-950 text-white">
+    <div className="flex min-h-dvh flex-col bg-slate-950 text-white" dir="ltr" lang="en">
       <header className="flex items-center justify-between px-10 py-6">
         <div>
           <p className="text-xl text-brand-100/70">Dawri</p>
-          <h1 className="text-4xl font-bold">{branchName || 'Display board'}</h1>
+          <h1 className="text-4xl font-bold">{branchName || en('display.board')}</h1>
         </div>
         <div className="flex items-center gap-6">
           <span
-            aria-label={connection === 'open' ? 'Live' : 'Reconnecting'}
-            title={connection === 'open' ? 'Live' : 'Reconnecting'}
+            aria-label={en(connection === 'open' ? 'display.live' : 'display.reconnecting')}
+            title={en(connection === 'open' ? 'display.live' : 'display.reconnecting')}
             className={`size-4 rounded-full ${connection === 'open' ? 'bg-emerald-400' : 'animate-pulse bg-amber-400'}`}
           />
           <time className="font-mono text-5xl tabular-nums">{clock}</time>
         </div>
       </header>
 
-      {error && <p className="mx-10 rounded-xl bg-red-900/60 p-4 text-2xl">{error}</p>}
+      {error && (
+        <p className="mx-10 rounded-xl bg-red-900/60 p-4 text-2xl">
+          <Both k={error} className="justify-start" />
+        </p>
+      )}
 
       <main className="grid flex-1 gap-8 px-10 pb-10 lg:grid-cols-[3fr_2fr]">
         <section
@@ -121,7 +138,7 @@ export function DisplayPage() {
         >
           {latest ? (
             <>
-              <p className="text-4xl text-white/80">Now calling</p>
+              <Both k="display.nowCalling" className="text-4xl text-white/80" />
               <p
                 className="mt-4 font-mono text-[10rem] leading-none font-bold"
                 data-testid="latest-code"
@@ -131,12 +148,14 @@ export function DisplayPage() {
               <p className="mt-6 text-6xl font-semibold">{latest.counter_name}</p>
             </>
           ) : (
-            <p className="text-4xl text-white/60">Please wait for your number</p>
+            <Both k="display.pleaseWait" className="text-4xl text-white/60" />
           )}
         </section>
 
         <section className="flex flex-col rounded-3xl bg-slate-900 p-8">
-          <h2 className="text-3xl text-white/70">Recent calls</h2>
+          <h2 className="text-3xl text-white/70">
+            <Both k="display.recent" className="justify-start" />
+          </h2>
           <ul className="mt-4 flex flex-col divide-y divide-white/10" aria-label="Recent calls">
             {recent.map((row) => (
               <li key={row.code} className="flex items-center justify-between py-4 text-4xl">
@@ -155,7 +174,7 @@ export function DisplayPage() {
             onClick={start}
             className="rounded-3xl bg-brand-600 px-12 py-8 text-4xl font-semibold hover:bg-brand-700"
           >
-            Start display
+            <Both k="display.start" />
           </button>
         </div>
       )}

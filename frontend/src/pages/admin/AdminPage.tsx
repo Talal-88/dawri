@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import type { BranchAdmin } from '../../api/admin';
 import { Button, Card, Notice, SelectField, Spinner } from '../../components/ui';
 import { describeError } from '../../lib/errors';
+import { AnalyticsTab } from './AnalyticsTab';
 import { AuditTab } from './AuditTab';
 import { BranchForm } from './BranchForm';
 import { BranchTab } from './BranchTab';
@@ -17,6 +18,7 @@ const TABS = [
   { id: 'services', label: 'Services' },
   { id: 'counters', label: 'Counters' },
   { id: 'staff', label: 'Staff' },
+  { id: 'analytics', label: 'Analytics' },
   { id: 'audit', label: 'Audit log' },
 ] as const;
 
@@ -125,6 +127,7 @@ export function AdminPage() {
           {tab === 'services' && <ServicesTab key={branch.id} branchId={branch.id} />}
           {tab === 'counters' && <CountersTab key={branch.id} branchId={branch.id} />}
           {tab === 'staff' && <StaffTab key={branch.id} branchId={branch.id} />}
+          {tab === 'analytics' && <AnalyticsTab key={branch.id} branchId={branch.id} />}
           {tab === 'audit' && <AuditTab key={branch.id} branchId={branch.id} />}
         </>
       )}

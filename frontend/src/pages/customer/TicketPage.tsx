@@ -12,30 +12,18 @@ import {
   requestMoreTime,
 } from '../../api/customer';
 import { Button, Card, Notice, Spinner } from '../../components/ui';
+import type { TFunction } from '../../i18n';
+import { errorMessage } from '../../i18n/errors';
+import { useTranslation } from '../../i18n/useTranslation';
 import { formatWait } from '../../lib/format';
+import { usePush } from '../../push/usePush';
 import { findByTicket, saveTicket } from '../../lib/ticketStore';
 import type { ConnectionState, RealtimeMessage } from '../../realtime/socket';
 import { useRealtime } from '../../realtime/useRealtime';
 
-const STATUS_LABELS: Record<TicketStatus, string> = {
-  waiting: 'Waiting',
-  called: 'Your turn',
-  serving: 'Being served',
-  served: 'Done',
-  no_show: 'Missed',
-  expired: 'Expired',
-  left: 'Left the queue',
-  transferred: 'Transferred',
-};
+const FINAL_STATUSES: readonly TicketStatus[] = ['served', 'expired', 'left', 'transferred'];
 
-const FINAL_MESSAGES: Partial<Record<TicketStatus, string>> = {
-  served: 'Thank you for your visit.',
-  expired: 'This ticket expired because it was not answered in time. You can take a new one.',
-  left: 'You left the queue. You can take a new ticket at any time.',
-  transferred: 'Staff moved you to another service. You keep your place in line.',
-};
-
-function ConnectionBadge({ state }: { state: ConnectionState }) {
+function ConnectionBadge({ state, t }: { state: ConnectionState; t: TFunction }) {
   const live = state === 'open';
   return (
     <span
@@ -44,7 +32,11 @@ function ConnectionBadge({ state }: { state: ConnectionState }) {
       }`}
     >
       <span className={`size-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-      {live ? 'Live' : state === 'connecting' ? 'Connecting...' : 'Reconnecting...'}
+      {live
+        ? t('ticket.live')
+        : state === 'connecting'
+          ? t('ticket.connecting')
+          : t('ticket.reconnecting')}
     </span>
   );
 }
@@ -64,18 +56,21 @@ export function TicketPage() {
   const { ticketId: rawId = '' } = useParams();
   const ticketId = Number(rawId);
   const navigate = useNavigate();
+  const { t, lang } = useTranslation();
   const stored = Number.isInteger(ticketId) ? findByTicket(ticketId) : null;
   const token = stored?.token ?? null;
 
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<unknown>(null);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [busy, setBusy] = useState(false);
   const latest = useRef<Ticket | null>(null);
 
   const calledTitle =
-    ticket?.status === 'called' ? `Your turn: ${ticket.counter_name ?? 'counter'}` : null;
+    ticket?.status === 'called'
+      ? t('ticket.calledTitle', { counter: ticket.counter_name ?? t('ticket.theCounter') })
+      : null;
   const alerts = useTicketAlerts(calledTitle);
   const { handleMessage: alertOn } = alerts;
 
@@ -92,8 +87,8 @@ export function TicketPage() {
         if (controller.signal.aborted) return;
         setLoadError(
           error instanceof ApiError && error.status === 404
-            ? 'This ticket does not exist.'
-            : 'Could not load your ticket. Check your connection.',
+            ? 'errors.ticket_not_found'
+            : 'errors.load_ticket',
         );
       });
     return () => controller.abort();
@@ -114,6 +109,8 @@ export function TicketPage() {
   );
 
   const live = ticket !== null && isActive(ticket) && token !== null;
+  const pushable = live && (ticket.status === 'waiting' || ticket.status === 'called');
+  const push = usePush(ticketId, token, pushable, lang);
   const socketPath = live ? `/ws/tickets/${ticketId}?token=${encodeURIComponent(token)}` : null;
   const connection = useRealtime(socketPath, handleMessage);
 
@@ -128,7 +125,7 @@ export function TicketPage() {
           : await leaveQueue(ticketId, token);
       setTicket(updated);
     } catch (error) {
-      setActionError(error instanceof ApiError ? error.message : 'Could not reach the server.');
+      setActionError(error);
     } finally {
       setBusy(false);
       setConfirming(null);
@@ -143,35 +140,42 @@ export function TicketPage() {
   if (token === null) {
     return (
       <Card className="mx-auto max-w-xl">
-        <h1 className="text-xl font-semibold">This ticket is not on this device</h1>
-        <p className="mt-2 text-slate-600">
-          Tickets can only be followed on the phone that took them.
-        </p>
+        <h1 className="text-xl font-semibold">{t('ticket.notHere')}</h1>
+        <p className="mt-2 text-slate-600">{t('ticket.notHereText')}</p>
         <Link to="/" className="mt-4 inline-block font-semibold text-brand-700 underline">
-          Back to the start
+          {t('ticket.backToStart')}
         </Link>
       </Card>
     );
   }
-  if (loadError) return <Notice tone="error">{loadError}</Notice>;
-  if (ticket === null) return <Spinner label="Loading your ticket" />;
+  if (loadError) return <Notice tone="error">{t(loadError)}</Notice>;
+  if (ticket === null) return <Spinner label={t('ticket.loading')} />;
 
-  const finalMessage = FINAL_MESSAGES[ticket.status];
+  const finalMessage = FINAL_STATUSES.includes(ticket.status)
+    ? t(`ticket.final.${ticket.status}`)
+    : null;
+  const counter = ticket.counter_name ?? t('ticket.theCounter');
   const canMoreTime = ticket.status === 'waiting' && !ticket.more_time_used;
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
       <Card className="text-center">
         <div className="flex items-center justify-between">
-          <span className="text-sm text-slate-500">{ticket.service_name_en}</span>
-          {live && <ConnectionBadge state={connection} />}
+          <span className="text-sm text-slate-500">
+            {lang === 'ar' ? ticket.service_name_ar : ticket.service_name_en}
+          </span>
+          {live && <ConnectionBadge state={connection} t={t} />}
         </div>
-        <p className="mt-4 text-sm text-slate-500">Your number</p>
-        <h1 className="font-mono text-6xl font-bold tracking-tight" aria-label="Ticket number">
+        <p className="mt-4 text-sm text-slate-500">{t('ticket.yourNumber')}</p>
+        <h1
+          className="font-mono text-6xl font-bold tracking-tight"
+          dir="ltr"
+          aria-label={t('ticket.numberLabel')}
+        >
           {ticket.code}
         </h1>
         <p className="mt-3 text-lg font-semibold" data-testid="ticket-status">
-          {STATUS_LABELS[ticket.status]}
+          {t(`ticket.status.${ticket.status}`)}
         </p>
       </Card>
 
@@ -181,12 +185,29 @@ export function TicketPage() {
           aria-pressed={alerts.soundOn}
           onClick={() => void alerts.toggleSound()}
         >
-          {alerts.soundOn ? 'Sound on' : 'Turn on sound alerts'}
+          {alerts.soundOn ? t('ticket.soundOn') : t('ticket.soundOff')}
         </Button>
       )}
 
+      {push.state !== 'hidden' && push.state !== 'denied' && (
+        <Button
+          variant="secondary"
+          aria-pressed={push.state === 'on'}
+          disabled={push.state === 'busy'}
+          onClick={() => void push.toggle()}
+        >
+          {push.state === 'on'
+            ? t('ticket.pushOn')
+            : push.state === 'busy'
+              ? t('ticket.pushBusy')
+              : t('ticket.pushOff')}
+        </Button>
+      )}
+      {push.state === 'denied' && <Notice>{t('ticket.pushDenied')}</Notice>}
+      {push.state === 'error' && <Notice tone="error">{t('ticket.pushError')}</Notice>}
+
       {ticket.status === 'waiting' && alerts.lastAlert === 'near' && (
-        <Notice tone="warning">Almost your turn. Please stay close to the counters.</Notice>
+        <Notice tone="warning">{t('ticket.near')}</Notice>
       )}
 
       {ticket.status === 'called' && (
@@ -194,18 +215,15 @@ export function TicketPage() {
           role="alert"
           className="animate-pulse rounded-2xl bg-brand-600 p-6 text-center text-white"
         >
-          <p className="text-lg">It is your turn</p>
-          <p className="mt-1 text-3xl font-bold">Go to {ticket.counter_name ?? 'the counter'}</p>
+          <p className="text-lg">{t('ticket.yourTurn')}</p>
+          <p className="mt-1 text-3xl font-bold">{t('ticket.goTo', { counter })}</p>
         </div>
       )}
       {ticket.status === 'serving' && (
-        <Notice tone="success">You are being served at {ticket.counter_name}.</Notice>
+        <Notice tone="success">{t('ticket.serving', { counter })}</Notice>
       )}
       {ticket.status === 'no_show' && (
-        <Notice tone="warning">
-          You missed your call. Go to {ticket.counter_name ?? 'the counter'} now: staff can call you
-          again for a few minutes.
-        </Notice>
+        <Notice tone="warning">{t('ticket.missed', { counter })}</Notice>
       )}
       {finalMessage && (
         <Notice tone={ticket.status === 'served' ? 'success' : 'info'}>{finalMessage}</Notice>
@@ -214,19 +232,19 @@ export function TicketPage() {
       {ticket.status === 'waiting' && (
         <Card>
           <dl className="grid grid-cols-2 gap-3">
-            <Stat label="Position" value={String(ticket.position ?? '-')} />
-            <Stat label="People ahead" value={String(ticket.people_ahead ?? '-')} />
-            <Stat label="Estimated wait" value={formatWait(ticket.estimated_wait_min)} />
-            <Stat label="Now serving" value={ticket.now_serving ?? '-'} />
+            <Stat label={t('ticket.position')} value={String(ticket.position ?? '-')} />
+            <Stat label={t('ticket.ahead')} value={String(ticket.people_ahead ?? '-')} />
+            <Stat label={t('ticket.estimated')} value={formatWait(ticket.estimated_wait_min, t)} />
+            <Stat label={t('ticket.nowServing')} value={ticket.now_serving ?? '-'} />
           </dl>
         </Card>
       )}
 
-      {actionError && <Notice tone="error">{actionError}</Notice>}
+      {actionError !== null && <Notice tone="error">{errorMessage(actionError, t)}</Notice>}
 
       {ticket.status === 'transferred' && ticket.next_ticket_id !== null && (
         <Button onClick={() => openTransferred(ticket.next_ticket_id as number)}>
-          Open my new ticket
+          {t('ticket.openNew')}
         </Button>
       )}
 
@@ -235,7 +253,7 @@ export function TicketPage() {
           to={`/b/${ticket.branch_slug}`}
           className="text-center font-semibold text-brand-700 underline"
         >
-          Take a new ticket
+          {t('ticket.takeNew')}
         </Link>
       )}
 
@@ -246,10 +264,10 @@ export function TicketPage() {
             disabled={!canMoreTime}
             onClick={() => setConfirming('more_time')}
           >
-            {ticket.more_time_used ? 'More time used' : 'I need more time'}
+            {ticket.more_time_used ? t('ticket.moreTimeUsed') : t('ticket.moreTime')}
           </Button>
           <Button variant="danger" onClick={() => setConfirming('leave')}>
-            Leave queue
+            {t('ticket.leave')}
           </Button>
         </div>
       )}
@@ -257,20 +275,18 @@ export function TicketPage() {
       {confirming !== null && (
         <Card>
           <p className="font-medium">
-            {confirming === 'more_time'
-              ? 'Move back 3 places? You can do this only once.'
-              : 'Leave the queue? Your ticket will be cancelled.'}
+            {confirming === 'more_time' ? t('ticket.confirmMoreTime') : t('ticket.confirmLeave')}
           </p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <Button variant="secondary" disabled={busy} onClick={() => setConfirming(null)}>
-              Cancel
+              {t('ticket.cancel')}
             </Button>
             <Button
               variant={confirming === 'leave' ? 'danger' : 'primary'}
               disabled={busy}
               onClick={() => void runAction(confirming)}
             >
-              {confirming === 'leave' ? 'Yes, leave' : 'Yes, move back'}
+              {confirming === 'leave' ? t('ticket.yesLeave') : t('ticket.yesMoveBack')}
             </Button>
           </div>
         </Card>
