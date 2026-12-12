@@ -16,11 +16,12 @@ This project is under active development.
 | Customer | Join a queue at `/b/{branch}`, follow position, people ahead, estimated wait and now serving live at `/t/{ticket}`, take more time once, leave, follow a transfer. The ticket survives a refresh. Sound, vibration and tab-title alerts when almost called and when called |
 | Staff | Log in at `/login`, pick a free counter, call next (N), serve (S), complete (C), recall (R), no-show (X), transfer, recall missed customers during the hold time, live waiting list |
 | Display board | Full-screen `/display/{branch}` for a hall TV: latest call large, recent calls, clock in the branch's time zone, chime and highlight for each call |
+| Admin | `/admin` for admins: open, pause or close the queue, manage branches, services and hours, counters and staff accounts, download the branch QR code or print a QR poster, browse the audit log |
 | Queue engine | Daily numbering per service, concurrency-safe "call next" (`SKIP LOCKED`), recall, serve, no-show with hold and expiry, transfer keeping the place in line |
 | Real time | WebSockets for customers, staff and display, fanned out through Redis pub/sub, with heartbeat, reconnect and resync |
-| Protection | One active ticket per device per branch, rate-limited joins, audit log of staff actions |
+| Protection | One active ticket per device per branch, rate-limited joins, audit log of staff and admin actions |
 
-Try it after seeding: open http://localhost:8080/display/demo on one screen, http://localhost:8080/b/demo in a narrow window to take a ticket, and http://localhost:8080/staff (log in as `staff1@dawri.test`) to call it.
+Try it after seeding: open http://localhost:8080/display/demo on one screen, http://localhost:8080/b/demo in a narrow window to take a ticket, and http://localhost:8080/staff (log in as `staff1@dawri.test`) to call it. Log in as `admin@dawri.test` at http://localhost:8080/admin to set up branches and print the QR poster. Set `PUBLIC_APP_URL` in `.env` to the address customers reach, because the QR code encodes it.
 
 ## Tech stack
 

@@ -96,16 +96,30 @@ Staff ticket endpoints need an open counter session (`409 no_active_session` oth
 
 | Method | Path | Description |
 |---|---|---|
-| GET, POST | `/admin/branches` | List and create branches |
-| GET, PATCH, DELETE | `/admin/branches/{id}` | Read, update, delete a branch |
-| POST | `/admin/branches/{id}/status` | Open, pause or close the queue |
-| GET | `/admin/branches/{id}/qr.png` | QR code for the join page |
-| GET, POST, PATCH, DELETE | `/admin/services`, `/admin/counters`, `/admin/users` | Manage services, counters and staff |
-| GET | `/admin/audit-logs` | Staff action history |
-| GET | `/admin/analytics/summary` | Waiting and service time statistics |
-| GET | `/admin/analytics/heatmap` | Tickets by weekday and hour |
-| GET | `/admin/analytics/staff` | Performance per staff member |
-| GET | `/admin/reports/daily.csv` | Daily report as CSV |
+| GET, POST | `/admin/branches` | List and create branches (a new branch starts `closed`) |
+| PATCH | `/admin/branches/{id}` | Change name, link name (slug), time zone or no-show hold |
+| POST | `/admin/branches/{id}/status` | Open, pause or close the queue (`{"status": "paused"}`); screens are told at once |
+| GET | `/admin/branches/{id}/qr.png`, `/admin/branches/{id}/qr.svg` | QR code of the join link `PUBLIC_APP_URL/b/{slug}` (`?scale=2..40`) |
+| GET, POST | `/admin/branches/{id}/services` | List and add services |
+| PATCH | `/admin/services/{id}` | Change a service, its hours, or deactivate it |
+| GET, POST | `/admin/branches/{id}/counters` | List and add counters with the services they serve |
+| PATCH | `/admin/counters/{id}` | Rename, change services, or deactivate a counter |
+| GET, POST | `/admin/users` | List accounts (`?branch_id=`) and create staff or admin accounts |
+| PATCH | `/admin/users/{id}` | Change name, role, branch, reset the password, or deactivate |
+| GET | `/admin/audit-logs` | Audit log, newest first (`?branch_id=&action=&limit=`, next page with `before_id=next_before_id`) |
+
+Nothing is deleted: services, counters and accounts are deactivated, so old tickets and audit rows keep their links. Admin conflicts return `409` with these codes:
+
+| Code | When |
+|---|---|
+| `slug_taken`, `prefix_taken`, `counter_name_taken`, `email_taken` | The name, letter or email is already used |
+| `service_not_in_branch` | A counter gets a service of another branch |
+| `counter_in_use` | Deactivating a counter someone works at |
+| `invalid_hours` | A service would close before it opens |
+| `branch_required` | A staff account without a branch |
+| `cannot_change_self` | An admin deactivating or demoting their own account |
+
+Deactivating an account or moving it to another branch ends its counter session, and its token stops working.
 
 ## WebSocket endpoints
 
